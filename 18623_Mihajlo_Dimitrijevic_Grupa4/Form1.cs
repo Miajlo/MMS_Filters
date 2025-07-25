@@ -71,7 +71,7 @@ public partial class Form1 : Form {
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        var pixelateOp = new Sharpen(undoRedoManager.CurrentImage, 3, 5);
+        var pixelateOp = new Sharpen(undoRedoManager.CurrentImage, 7, 9);
         undoRedoManager?.ExecuteOperation(pixelateOp);
 
         sw.Stop();
@@ -264,7 +264,7 @@ public partial class Form1 : Form {
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = (Bitmap)undoRedoManager.CurrentImage.Clone();
     }
-
+    //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
         if (undoRedoManager == null)
             return;

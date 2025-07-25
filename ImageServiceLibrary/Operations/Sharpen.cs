@@ -35,67 +35,35 @@ public sealed class Sharpen : IreversableOperation {
         int stride = srcData.Stride;
         int width = source.Width;
         int height = source.Height;
-
+        int radius = KernelSize / 2;
         unsafe {
             byte* srcPtr = (byte*)srcData.Scan0;
             byte* dstPtr = (byte*)dstData.Scan0;
 
-            _ = Parallel.For(1, height - 1, y => {
-                byte* srcRowAbove = srcPtr + (y - 1) * stride;
-                byte* srcRow = srcPtr + y * stride;
-                byte* srcRowBelow = srcPtr + (y + 1) * stride;
+           
+
+            _ = Parallel.For(radius, height - radius, y => {
                 byte* dstRow = dstPtr + y * stride;
 
-                for (int x = 1; x < width - 1; x++) {
-                    int xm1 = (x - 1) * 3;
-                    int x0 = x * 3;
-                    int xp1 = (x + 1) * 3;
-
+                for (int x = radius; x < width - radius; x++) {
                     int blue = 0, green = 0, red = 0;
 
-                    // Top row
-                    blue += srcRowAbove[xm1] * kernel[0, 0];
-                    green += srcRowAbove[xm1 + 1] * kernel[0, 0];
-                    red += srcRowAbove[xm1 + 2] * kernel[0, 0];
+                    for (int ky = -radius; ky <= radius; ky++) {
+                        byte* srcRow = srcPtr + (y + ky) * stride;
+                        for (int kx = -radius; kx <= radius; kx++) {
+                            int kernelValue = kernel[ky + radius, kx + radius];
+                            int pixelIndex = (x + kx) * 3;
 
-                    blue += srcRowAbove[x0] * kernel[0, 1];
-                    green += srcRowAbove[x0 + 1] * kernel[0, 1];
-                    red += srcRowAbove[x0 + 2] * kernel[0, 1];
+                            blue += srcRow[pixelIndex] * kernelValue;
+                            green += srcRow[pixelIndex + 1] * kernelValue;
+                            red += srcRow[pixelIndex + 2] * kernelValue;
+                        }
+                    }
 
-                    blue += srcRowAbove[xp1] * kernel[0, 2];
-                    green += srcRowAbove[xp1 + 1] * kernel[0, 2];
-                    red += srcRowAbove[xp1 + 2] * kernel[0, 2];
-
-                    // Middle row
-                    blue += srcRow[xm1] * kernel[1, 0];
-                    green += srcRow[xm1 + 1] * kernel[1, 0];
-                    red += srcRow[xm1 + 2] * kernel[1, 0];
-
-                    blue += srcRow[x0] * kernel[1, 1];
-                    green += srcRow[x0 + 1] * kernel[1, 1];
-                    red += srcRow[x0 + 2] * kernel[1, 1];
-
-                    blue += srcRow[xp1] * kernel[1, 2];
-                    green += srcRow[xp1 + 1] * kernel[1, 2];
-                    red += srcRow[xp1 + 2] * kernel[1, 2];
-
-                    // Bottom row
-                    blue += srcRowBelow[xm1] * kernel[2, 0];
-                    green += srcRowBelow[xm1 + 1] * kernel[2, 0];
-                    red += srcRowBelow[xm1 + 2] * kernel[2, 0];
-
-                    blue += srcRowBelow[x0] * kernel[2, 1];
-                    green += srcRowBelow[x0 + 1] * kernel[2, 1];
-                    red += srcRowBelow[x0 + 2] * kernel[2, 1];
-
-                    blue += srcRowBelow[xp1] * kernel[2, 2];
-                    green += srcRowBelow[xp1 + 1] * kernel[2, 2];
-                    red += srcRowBelow[xp1 + 2] * kernel[2, 2];
-
-                    // Clamp and assign
-                    dstRow[x0] = (byte)Math.Clamp(blue, 0, 255);
-                    dstRow[x0 + 1] = (byte)Math.Clamp(green, 0, 255);
-                    dstRow[x0 + 2] = (byte)Math.Clamp(red, 0, 255);
+                    int pixelIndexCenter = x * 3;
+                    dstRow[pixelIndexCenter] = (byte)Math.Clamp(blue, 0, 255);
+                    dstRow[pixelIndexCenter + 1] = (byte)Math.Clamp(green, 0, 255);
+                    dstRow[pixelIndexCenter + 2] = (byte)Math.Clamp(red, 0, 255);
                 }
             });
         }

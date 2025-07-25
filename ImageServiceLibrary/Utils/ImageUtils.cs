@@ -26,11 +26,11 @@ public static class ImageUtils {
         // you can decide if corners remain -1 or 0.
         // Here, let's set corners to 0 only for 3x3, otherwise keep as -1.
 
-        if (size == 3) {
-            kernel[0, 0] = 0;
-            kernel[0, size - 1] = 0;
-            kernel[size - 1, 0] = 0;
-            kernel[size - 1, size - 1] = 0;
+        for (int i = 1; i < size - 1; i++) {
+            kernel[0, i] = 0;
+            kernel[size - 1, i] = 0;
+            kernel[i, 0] = 0;
+            kernel[i, size - 1] = 0;
         }
 
         return kernel;

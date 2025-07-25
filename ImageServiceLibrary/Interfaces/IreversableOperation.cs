@@ -9,6 +9,7 @@ namespace ImageServiceLibrary.Interfaces;
 public abstract class IreversableOperation : IOperation {
     protected readonly Bitmap previousState;
 
+
     protected IreversableOperation(Bitmap previousState) {
         this.previousState = new Bitmap(previousState); // clone once here
     }
