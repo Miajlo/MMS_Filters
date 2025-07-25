@@ -7,8 +7,13 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
-internal class Pixelate : IreversableOperation {
+public class Pixelate : IreversableOperation {
     public int PixelSize { get; init; }
+
+    public Pixelate(int size) {
+        PixelSize = size;
+    }
+
     protected override Bitmap ApplyInternal(Bitmap source) {
         if (PixelSize < 1)
             throw new ArgumentException("pixelSize must be >= 1");

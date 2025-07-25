@@ -17,7 +17,7 @@ public abstract class IreversableOperation : IOperation {
 
     public Bitmap Undo(Bitmap input) {
         ArgumentNullException.ThrowIfNull(previousState, "Previous State");
-        return previousState;
+        return new Bitmap(previousState);
     }
 
     protected abstract Bitmap ApplyInternal(Bitmap input);

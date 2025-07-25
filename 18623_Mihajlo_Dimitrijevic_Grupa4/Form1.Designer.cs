@@ -27,6 +27,8 @@
             btnSharpen = new Button();
             btnPixelate = new Button();
             btnKuwahara = new Button();
+            btnUndo = new Button();
+            btnRedo = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -72,11 +74,33 @@
             btnKuwahara.UseVisualStyleBackColor = true;
             btnKuwahara.Click += btnKuwahara_Click;
             // 
+            // btnUndo
+            // 
+            btnUndo.Location = new Point(505, 41);
+            btnUndo.Name = "btnUndo";
+            btnUndo.Size = new Size(94, 29);
+            btnUndo.TabIndex = 4;
+            btnUndo.Text = "Undo";
+            btnUndo.UseVisualStyleBackColor = true;
+            btnUndo.Click += btnUndo_Click;
+            // 
+            // btnRedo
+            // 
+            btnRedo.Location = new Point(605, 41);
+            btnRedo.Name = "btnRedo";
+            btnRedo.Size = new Size(94, 29);
+            btnRedo.TabIndex = 5;
+            btnRedo.Text = "Redo";
+            btnRedo.UseVisualStyleBackColor = true;
+            btnRedo.Click += btnRedo_Click;
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnRedo);
+            Controls.Add(btnUndo);
             Controls.Add(btnKuwahara);
             Controls.Add(btnPixelate);
             Controls.Add(btnSharpen);
@@ -93,5 +117,7 @@
         private Button btnSharpen;
         private Button btnPixelate;
         private Button btnKuwahara;
+        private Button btnUndo;
+        private Button btnRedo;
     }
 }

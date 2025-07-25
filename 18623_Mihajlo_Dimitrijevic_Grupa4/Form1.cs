@@ -1,9 +1,22 @@
+using ImageServiceLibrary;
 using System.Drawing.Imaging;
-
+using ImageServiceLibrary.Operations;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class Form1 : Form {
+    private UndoRedoManager? undoRedoManager;
+
+    private UndoRedoManager UndoRedoManager {
+        get => undoRedoManager ?? throw new InvalidOperationException("UndoRedoManager is not initialized.");
+        set {
+            if (undoRedoManager != null) throw new InvalidOperationException("UndoRedoManager can only be set once.");
+            undoRedoManager = value;
+        }
+    }
     public Form1() {
         InitializeComponent();
+        btnUndo.Enabled = false;
+        btnRedo.Enabled = false;
+
     }
 
     Bitmap workingImage;
@@ -13,10 +26,14 @@ public partial class Form1 : Form {
 
         if (ofd.ShowDialog() == DialogResult.OK) {
             LoadImage(ofd.FileName);
+
         }
     }
 
-
+    public void InitUndoRedoManager(Bitmap image) {
+        UndoRedoManager = new(image);
+        UndoRedoManager.StateChanged += UndoRedoManager_StateChanged;
+    }
 
     private bool IsImageFile(string path) {
         string ext = Path.GetExtension(path).ToLowerInvariant();
@@ -37,6 +54,7 @@ public partial class Form1 : Form {
         try {
             var img = new Bitmap(filePath);
             workingImage = img;
+            InitUndoRedoManager(img);
             pbxWorkArea.Image = workingImage;
         }
         catch (Exception ex) {
@@ -251,14 +269,22 @@ public partial class Form1 : Form {
         if (pbxWorkArea.Image == null)
             return;
 
+        if (UndoRedoManager == null)
+            return;
+
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        workingImage = Pixelate(workingImage, 3);
+        var pixelateOp = new Pixelate(3);
+        undoRedoManager?.ExecuteOperation(pixelateOp);
 
         sw.Stop();
-        MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
+        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
 
-        pbxWorkArea.Image = workingImage;
+        // Dispose old PictureBox image and assign new one
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = (Bitmap)undoRedoManager.CurrentImage.Clone();
+
+        // Update workingImage reference if needed
     }
 
     private void btnKuwahara_Click(object sender, EventArgs e) {
@@ -403,4 +429,36 @@ public partial class Form1 : Form {
         return result;
     }
 
+
+    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
+        btnUndo.Enabled = UndoRedoManager.CanUndo;
+        btnRedo.Enabled = UndoRedoManager.CanRedo;
+    }
+
+    private void btnUndo_Click(object sender, EventArgs e) {
+        if (undoRedoManager == null)
+            return;
+
+        if (!undoRedoManager.CanUndo)
+            return;
+
+        undoRedoManager.Undo();
+
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = (Bitmap)undoRedoManager.CurrentImage.Clone();
+    }
+
+    private void btnRedo_Click(object sender, EventArgs e) {
+        if (undoRedoManager == null)
+            return;
+
+        if (!undoRedoManager.CanUndo)
+            return;
+
+        undoRedoManager.Redo();
+
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = (Bitmap)undoRedoManager.CurrentImage.Clone();
+    }
 }
+
