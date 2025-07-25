@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.9.34728.123
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "18623_Mihajlo_Dimitrijevic_Grupa4", "18623_Mihajlo_Dimitrijevic_Grupa4\18623_Mihajlo_Dimitrijevic_Grupa4.csproj", "{C7B88109-E58F-481A-821E-950FE62D92BA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ImageServiceLibrary", "ImageServiceLibrary\ImageServiceLibrary.csproj", "{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C7B88109-E58F-481A-821E-950FE62D92BA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C7B88109-E58F-481A-821E-950FE62D92BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C7B88109-E58F-481A-821E-950FE62D92BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C7B88109-E58F-481A-821E-950FE62D92BA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {5C60CF95-56AB-46D3-AB03-4479238F9693}
+	EndGlobalSection
+EndGlobal

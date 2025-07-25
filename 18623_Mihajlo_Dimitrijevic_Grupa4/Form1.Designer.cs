@@ -1,0 +1,95 @@
+﻿namespace _18623_Mihajlo_Dimitrijevic_Grupa4 {
+    partial class Form1 {
+        /// <summary>
+        ///  Required designer variable.
+        /// </summary>
+        private System.ComponentModel.IContainer components = null;
+
+        /// <summary>
+        ///  Clean up any resources being used.
+        /// </summary>
+        /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+        protected override void Dispose(bool disposing) {
+            if (disposing && (components != null)) {
+                components.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        #region Windows Form Designer generated code
+
+        /// <summary>
+        ///  Required method for Designer support - do not modify
+        ///  the contents of this method with the code editor.
+        /// </summary>
+        private void InitializeComponent() {
+            pbxWorkArea = new PictureBox();
+            btnSharpen = new Button();
+            btnPixelate = new Button();
+            btnKuwahara = new Button();
+            ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
+            SuspendLayout();
+            // 
+            // pbxWorkArea
+            // 
+            pbxWorkArea.BorderStyle = BorderStyle.FixedSingle;
+            pbxWorkArea.Location = new Point(63, 104);
+            pbxWorkArea.Name = "pbxWorkArea";
+            pbxWorkArea.Size = new Size(655, 292);
+            pbxWorkArea.TabIndex = 0;
+            pbxWorkArea.TabStop = false;
+            pbxWorkArea.Click += pbxWorkArea_Click;
+            // 
+            // btnSharpen
+            // 
+            btnSharpen.Location = new Point(229, 41);
+            btnSharpen.Name = "btnSharpen";
+            btnSharpen.Size = new Size(94, 29);
+            btnSharpen.TabIndex = 1;
+            btnSharpen.Text = "Sharpen";
+            btnSharpen.UseVisualStyleBackColor = true;
+            btnSharpen.Click += btnSharpen_Click;
+            // 
+            // btnPixelate
+            // 
+            btnPixelate.Location = new Point(115, 41);
+            btnPixelate.Name = "btnPixelate";
+            btnPixelate.Size = new Size(94, 29);
+            btnPixelate.TabIndex = 2;
+            btnPixelate.Text = "Pixelate";
+            btnPixelate.UseVisualStyleBackColor = true;
+            btnPixelate.Click += btnPixelate_Click;
+            // 
+            // btnKuwahara
+            // 
+            btnKuwahara.Location = new Point(365, 47);
+            btnKuwahara.Name = "btnKuwahara";
+            btnKuwahara.Size = new Size(94, 29);
+            btnKuwahara.TabIndex = 3;
+            btnKuwahara.Text = "Kuwahara";
+            btnKuwahara.UseVisualStyleBackColor = true;
+            btnKuwahara.Click += btnKuwahara_Click;
+            // 
+            // Form1
+            // 
+            AutoScaleDimensions = new SizeF(8F, 20F);
+            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(800, 450);
+            Controls.Add(btnKuwahara);
+            Controls.Add(btnPixelate);
+            Controls.Add(btnSharpen);
+            Controls.Add(pbxWorkArea);
+            Name = "Form1";
+            Text = "Form1";
+            ((System.ComponentModel.ISupportInitialize)pbxWorkArea).EndInit();
+            ResumeLayout(false);
+        }
+
+        #endregion
+
+        private PictureBox pbxWorkArea;
+        private Button btnSharpen;
+        private Button btnPixelate;
+        private Button btnKuwahara;
+    }
+}
