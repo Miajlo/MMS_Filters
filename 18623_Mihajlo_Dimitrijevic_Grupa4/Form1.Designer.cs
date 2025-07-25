@@ -32,10 +32,12 @@
             // 
             // pbxWorkArea
             // 
+            pbxWorkArea.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             pbxWorkArea.BorderStyle = BorderStyle.FixedSingle;
-            pbxWorkArea.Location = new Point(63, 104);
+            pbxWorkArea.Location = new Point(12, 104);
             pbxWorkArea.Name = "pbxWorkArea";
-            pbxWorkArea.Size = new Size(655, 292);
+            pbxWorkArea.Size = new Size(776, 334);
+            pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
             pbxWorkArea.Click += pbxWorkArea_Click;
@@ -62,7 +64,7 @@
             // 
             // btnKuwahara
             // 
-            btnKuwahara.Location = new Point(365, 47);
+            btnKuwahara.Location = new Point(344, 41);
             btnKuwahara.Name = "btnKuwahara";
             btnKuwahara.Size = new Size(94, 29);
             btnKuwahara.TabIndex = 3;
