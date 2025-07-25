@@ -46,7 +46,7 @@
             // 
             // btnSharpen
             // 
-            btnSharpen.Location = new Point(229, 41);
+            btnSharpen.Location = new Point(191, 41);
             btnSharpen.Name = "btnSharpen";
             btnSharpen.Size = new Size(94, 29);
             btnSharpen.TabIndex = 1;
@@ -56,7 +56,7 @@
             // 
             // btnPixelate
             // 
-            btnPixelate.Location = new Point(115, 41);
+            btnPixelate.Location = new Point(65, 41);
             btnPixelate.Name = "btnPixelate";
             btnPixelate.Size = new Size(94, 29);
             btnPixelate.TabIndex = 2;

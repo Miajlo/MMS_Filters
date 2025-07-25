@@ -66,215 +66,32 @@ public partial class Form1 : Form {
         if (pbxWorkArea.Image == null)
             return;
 
+        if (undoRedoManager == null)
+            return;
+
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        workingImage = ApplySharpen(workingImage);
+        var pixelateOp = new Sharpen(undoRedoManager.CurrentImage, 3, 5);
+        undoRedoManager?.ExecuteOperation(pixelateOp);
 
         sw.Stop();
-        MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
+        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
 
-        pbxWorkArea.Image = workingImage;
+        // Dispose old PictureBox image and assign new one
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = (Bitmap)undoRedoManager!.CurrentImage.Clone();
     }
-
-    public static Bitmap ApplySharpen(Bitmap source) {
-        Bitmap result = new Bitmap(source.Width, source.Height);
-
-        // Kernel
-        int[,] kernel = CreateSharpenKernel();
-
-        BitmapData srcData = source.LockBits(
-            new Rectangle(0, 0, source.Width, source.Height),
-            ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-
-        BitmapData dstData = result.LockBits(
-            new Rectangle(0, 0, result.Width, result.Height),
-            ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-
-        int stride = srcData.Stride;
-        int width = source.Width;
-        int height = source.Height;
-
-        unsafe {
-            byte* srcPtr = (byte*)srcData.Scan0;
-            byte* dstPtr = (byte*)dstData.Scan0;
-
-            Parallel.For(1, height - 1, y => {
-                byte* srcRowAbove = srcPtr + (y - 1) * stride;
-                byte* srcRow = srcPtr + y * stride;
-                byte* srcRowBelow = srcPtr + (y + 1) * stride;
-                byte* dstRow = dstPtr + y * stride;
-
-                for (int x = 1; x < width - 1; x++) {
-                    int xm1 = (x - 1) * 3;
-                    int x0 = x * 3;
-                    int xp1 = (x + 1) * 3;
-
-                    int blue = 0, green = 0, red = 0;
-
-                    // Top row
-                    blue += srcRowAbove[xm1] * kernel[0, 0];
-                    green += srcRowAbove[xm1 + 1] * kernel[0, 0];
-                    red += srcRowAbove[xm1 + 2] * kernel[0, 0];
-
-                    blue += srcRowAbove[x0] * kernel[0, 1];
-                    green += srcRowAbove[x0 + 1] * kernel[0, 1];
-                    red += srcRowAbove[x0 + 2] * kernel[0, 1];
-
-                    blue += srcRowAbove[xp1] * kernel[0, 2];
-                    green += srcRowAbove[xp1 + 1] * kernel[0, 2];
-                    red += srcRowAbove[xp1 + 2] * kernel[0, 2];
-
-                    // Middle row
-                    blue += srcRow[xm1] * kernel[1, 0];
-                    green += srcRow[xm1 + 1] * kernel[1, 0];
-                    red += srcRow[xm1 + 2] * kernel[1, 0];
-
-                    blue += srcRow[x0] * kernel[1, 1];
-                    green += srcRow[x0 + 1] * kernel[1, 1];
-                    red += srcRow[x0 + 2] * kernel[1, 1];
-
-                    blue += srcRow[xp1] * kernel[1, 2];
-                    green += srcRow[xp1 + 1] * kernel[1, 2];
-                    red += srcRow[xp1 + 2] * kernel[1, 2];
-
-                    // Bottom row
-                    blue += srcRowBelow[xm1] * kernel[2, 0];
-                    green += srcRowBelow[xm1 + 1] * kernel[2, 0];
-                    red += srcRowBelow[xm1 + 2] * kernel[2, 0];
-
-                    blue += srcRowBelow[x0] * kernel[2, 1];
-                    green += srcRowBelow[x0 + 1] * kernel[2, 1];
-                    red += srcRowBelow[x0 + 2] * kernel[2, 1];
-
-                    blue += srcRowBelow[xp1] * kernel[2, 2];
-                    green += srcRowBelow[xp1 + 1] * kernel[2, 2];
-                    red += srcRowBelow[xp1 + 2] * kernel[2, 2];
-
-                    // Clamp and assign
-                    dstRow[x0] = (byte)Math.Clamp(blue, 0, 255);
-                    dstRow[x0 + 1] = (byte)Math.Clamp(green, 0, 255);
-                    dstRow[x0 + 2] = (byte)Math.Clamp(red, 0, 255);
-                }
-            });
-        }
-
-        source.UnlockBits(srcData);
-        result.UnlockBits(dstData);
-        return result;
-    }
-
-
-    public static int[,] CreateSharpenKernel(int size = 3, int middleFactor = 5) {
-        if (size % 2 == 0 || size < 3)
-            throw new ArgumentException("Size must be an odd number and >= 3.");
-
-        int[,] kernel = new int[size, size];
-        int center = size / 2;
-
-        // Initialize all elements to -1
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-                kernel[y, x] = -1;
-
-        // Set center to middleFactor
-        kernel[center, center] = middleFactor;
-
-        // Set corners to 0 to mimic classic sharpen kernel style (optional)
-        // For 3x3, the corners are zero in your example, but for bigger kernels,
-        // you can decide if corners remain -1 or 0.
-        // Here, let's set corners to 0 only for 3x3, otherwise keep as -1.
-
-        if (size == 3) {
-            kernel[0, 0] = 0;
-            kernel[0, size - 1] = 0;
-            kernel[size - 1, 0] = 0;
-            kernel[size - 1, size - 1] = 0;
-        }
-
-        return kernel;
-    }
-
-
-    public static unsafe Bitmap Pixelate(Bitmap source, int pixelSize) {
-        if (pixelSize < 1)
-            throw new ArgumentException("pixelSize must be >= 1");
-
-        Bitmap pixelated = new Bitmap(source.Width, source.Height, source.PixelFormat);
-
-        Rectangle rect = new Rectangle(0, 0, source.Width, source.Height);
-        var srcData = source.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, source.PixelFormat);
-        var dstData = pixelated.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, pixelated.PixelFormat);
-
-        int bytesPerPixel = Image.GetPixelFormatSize(source.PixelFormat) / 8;
-        int height = source.Height;
-        int width = source.Width;
-
-        byte* srcPtr = (byte*)srcData.Scan0;
-        byte* dstPtr = (byte*)dstData.Scan0;
-
-        int srcStride = srcData.Stride;
-        int dstStride = dstData.Stride;
-
-        Parallel.For(0, height / pixelSize + 1, blockY => {
-            int y = blockY * pixelSize;
-            if (y >= height) return;
-
-            int blockHeight = Math.Min(pixelSize, height - y);
-
-            for (int x = 0; x < width; x += pixelSize) {
-                int blockWidth = Math.Min(pixelSize, width - x);
-
-                long sumB = 0, sumG = 0, sumR = 0, sumA = 0;
-                int count = blockWidth * blockHeight;
-
-                // Sum pixels in block
-                for (int by = 0; by < blockHeight; by++) {
-                    byte* row = srcPtr + (y + by) * srcStride + x * bytesPerPixel;
-                    for (int bx = 0; bx < blockWidth; bx++) {
-                        sumB += row[bx * bytesPerPixel + 0];
-                        sumG += row[bx * bytesPerPixel + 1];
-                        sumR += row[bx * bytesPerPixel + 2];
-                        if (bytesPerPixel == 4)
-                            sumA += row[bx * bytesPerPixel + 3];
-                    }
-                }
-
-                byte avgB = (byte)(sumB / count);
-                byte avgG = (byte)(sumG / count);
-                byte avgR = (byte)(sumR / count);
-                byte avgA = bytesPerPixel == 4 ? (byte)(sumA / count) : (byte)255;
-
-                // Set pixels in destination block to average color
-                for (int by = 0; by < blockHeight; by++) {
-                    byte* row = dstPtr + (y + by) * dstStride + x * bytesPerPixel;
-                    for (int bx = 0; bx < blockWidth; bx++) {
-                        row[bx * bytesPerPixel + 0] = avgB;
-                        row[bx * bytesPerPixel + 1] = avgG;
-                        row[bx * bytesPerPixel + 2] = avgR;
-                        if (bytesPerPixel == 4)
-                            row[bx * bytesPerPixel + 3] = avgA;
-                    }
-                }
-            }
-        });
-
-        source.UnlockBits(srcData);
-        pixelated.UnlockBits(dstData);
-
-        return pixelated;
-    }
-
 
     private void btnPixelate_Click(object sender, EventArgs e) {
         if (pbxWorkArea.Image == null)
             return;
 
-        if (UndoRedoManager == null)
+        if (undoRedoManager == null)
             return;
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        var pixelateOp = new Pixelate(3);
+        var pixelateOp = new Pixelate(undoRedoManager.CurrentImage, 3);
         undoRedoManager?.ExecuteOperation(pixelateOp);
 
         sw.Stop();
@@ -452,7 +269,7 @@ public partial class Form1 : Form {
         if (undoRedoManager == null)
             return;
 
-        if (!undoRedoManager.CanUndo)
+        if (!undoRedoManager.CanRedo)
             return;
 
         undoRedoManager.Redo();

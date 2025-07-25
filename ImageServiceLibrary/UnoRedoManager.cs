@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Operations;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -15,11 +16,12 @@ public class UndoRedoManager : IDisposable {
 
     public UndoRedoManager(Bitmap initialImage) {
         currentImage = initialImage ?? throw new ArgumentNullException(nameof(initialImage));
+        undoStack.Push(new NoOperation(currentImage));
     }
 
     public Bitmap CurrentImage => currentImage;
 
-    public bool CanUndo => undoStack.Count > 0;
+    public bool CanUndo => undoStack.Count > 1;
     public bool CanRedo => redoStack.Count > 0;
 
     public event EventHandler? StateChanged;

@@ -7,8 +7,5 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
-internal class Kuwahara : IreversableOperation {
-    protected override Bitmap ApplyInternal(Bitmap input) {
-        throw new NotImplementedException();
-    }
+internal class Kuwahara  {
 }

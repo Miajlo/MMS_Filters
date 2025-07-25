@@ -7,11 +7,14 @@ using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Interfaces;
 public abstract class IreversableOperation : IOperation {
-    protected Bitmap? previousState;
+    protected readonly Bitmap previousState;
+
+    protected IreversableOperation(Bitmap previousState) {
+        this.previousState = new Bitmap(previousState); // clone once here
+    }
 
     public Bitmap Execute(Bitmap input) {
-        ArgumentNullException.ThrowIfNull(input);
-        previousState = new Bitmap(input);
+        ArgumentNullException.ThrowIfNull(input);        
         return ApplyInternal(input);
     }
 

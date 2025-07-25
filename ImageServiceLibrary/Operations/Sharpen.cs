@@ -12,6 +12,12 @@ namespace ImageServiceLibrary.Operations;
 public sealed class Sharpen : IreversableOperation {
     private int KernelSize { get; init; }
     private int MiddleFactor { get; init; }
+
+    public Sharpen(Bitmap currImg, int kernelSize, int middleFactor) :base(currImg) {
+        KernelSize = kernelSize;
+        MiddleFactor = middleFactor;
+    }
+
     protected override Bitmap ApplyInternal(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height);
 

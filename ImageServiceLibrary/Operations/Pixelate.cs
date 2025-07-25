@@ -10,7 +10,7 @@ namespace ImageServiceLibrary.Operations;
 public class Pixelate : IreversableOperation {
     public int PixelSize { get; init; }
 
-    public Pixelate(int size) {
+    public Pixelate(Bitmap currImg, int size) : base(currImg) {
         PixelSize = size;
     }
 
