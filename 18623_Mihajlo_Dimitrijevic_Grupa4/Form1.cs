@@ -71,7 +71,7 @@ public partial class Form1 : Form {
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        var pixelateOp = new Sharpen(undoRedoManager.CurrentImage, 7, 9);
+        var pixelateOp = new Sharpen(undoRedoManager.CurrentImage, 3, 5);
         undoRedoManager?.ExecuteOperation(pixelateOp);
 
         sw.Stop();
