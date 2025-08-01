@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
-public class Pixelate : IreversableOperation {
+public class Pixelate : NonLinearOperation {
     public int PixelSize { get; init; }
 
     public Pixelate(Bitmap currImg, int size) : base(currImg) {

@@ -6,11 +6,11 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Interfaces;
-public abstract class IreversableOperation : IOperation {
+public abstract class NonLinearOperation : IOperation {
     protected readonly Bitmap previousState;
 
 
-    protected IreversableOperation(Bitmap previousState) {
+    protected NonLinearOperation(Bitmap previousState) {
         this.previousState = new Bitmap(previousState); // clone once here
     }
 

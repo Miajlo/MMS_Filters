@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
-public sealed class Sharpen : IreversableOperation {
+public sealed class Sharpen : NonLinearOperation {
     private int KernelSize { get; init; }
     private int MiddleFactor { get; init; }
 
@@ -19,40 +19,51 @@ public sealed class Sharpen : IreversableOperation {
     }
 
     protected override Bitmap ApplyInternal(Bitmap source) {
-        Bitmap result = new Bitmap(source.Width, source.Height);
-
-        // Kernel
-        int[,] kernel = ImageUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
-
-        BitmapData srcData = source.LockBits(
-            new Rectangle(0, 0, source.Width, source.Height),
-            ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-
-        BitmapData dstData = result.LockBits(
-            new Rectangle(0, 0, result.Width, result.Height),
-            ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-
-        int stride = srcData.Stride;
         int width = source.Width;
         int height = source.Height;
-        int radius = KernelSize / 2;
+        Bitmap result = new Bitmap(width, height);
+
+        int[,] kernel2d = ImageUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
+        int kernelSize = KernelSize;
+        int radius = kernelSize / 2;
+
+        // Flatten kernel for better cache locality
+        int[] kernel = new int[kernelSize * kernelSize];
+        for (int ky = 0; ky < kernelSize; ky++)
+            for (int kx = 0; kx < kernelSize; kx++)
+                kernel[ky * kernelSize + kx] = kernel2d[ky, kx];
+
+        BitmapData srcData = source.LockBits(
+            new Rectangle(0, 0, width, height),
+            ImageLockMode.ReadOnly,
+            PixelFormat.Format24bppRgb);
+
+        BitmapData dstData = result.LockBits(
+            new Rectangle(0, 0, width, height),
+            ImageLockMode.WriteOnly,
+            PixelFormat.Format24bppRgb);
+
+        int stride = srcData.Stride;
+
         unsafe {
             byte* srcPtr = (byte*)srcData.Scan0;
             byte* dstPtr = (byte*)dstData.Scan0;
 
-           
-
-            _ = Parallel.For(radius, height - radius, y => {
+            var range = ParallelEnumerable.Range(radius, height - 2 * radius);
+            Parallel.ForEach(range, y =>
+            {
                 byte* dstRow = dstPtr + y * stride;
 
                 for (int x = radius; x < width - radius; x++) {
                     int blue = 0, green = 0, red = 0;
 
-                    for (int ky = -radius; ky <= radius; ky++) {
-                        byte* srcRow = srcPtr + (y + ky) * stride;
-                        for (int kx = -radius; kx <= radius; kx++) {
-                            int kernelValue = kernel[ky + radius, kx + radius];
-                            int pixelIndex = (x + kx) * 3;
+                    for (int ky = 0; ky < kernelSize; ky++) {
+                        byte* srcRow = srcPtr + (y + ky - radius) * stride;
+                        int kernelRowOffset = ky * kernelSize;
+
+                        for (int kx = 0; kx < kernelSize; kx++) {
+                            int kernelValue = kernel[kernelRowOffset + kx];
+                            int pixelIndex = (x + kx - radius) * 3;
 
                             blue += srcRow[pixelIndex] * kernelValue;
                             green += srcRow[pixelIndex + 1] * kernelValue;
@@ -72,4 +83,5 @@ public sealed class Sharpen : IreversableOperation {
         result.UnlockBits(dstData);
         return result;
     }
+
 }
