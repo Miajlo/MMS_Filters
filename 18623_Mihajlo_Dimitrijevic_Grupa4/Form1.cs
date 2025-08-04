@@ -70,11 +70,11 @@ public partial class Form1 : Form {
 
             // Update PictureBox with a clone of the current image
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = (Bitmap)stateManager.CurrentImage.Clone();
+            pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
 
             // Update Undo/Redo buttons
-            btnUndo.Enabled = stateManager.undoRedoManager!.CanUndo;
-            btnRedo.Enabled = stateManager.undoRedoManager!.CanRedo;
+            btnUndo.Enabled = stateManager.CanUndo;
+            btnRedo.Enabled = stateManager.CanRedo;
         }
         catch (Exception ex) {
             MessageBox.Show("Failed to load image: " + ex.Message);
@@ -98,7 +98,7 @@ public partial class Form1 : Form {
 
         // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = (Bitmap)stateManager!.CurrentImage.Clone();
+        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
     }
     private void btnPixelate_Click(object sender, EventArgs e) {
         if (pbxWorkArea.Image == null)
@@ -114,7 +114,7 @@ public partial class Form1 : Form {
 
         // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = (Bitmap)stateManager!.CurrentImage.Clone();
+        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
 
         // Update workingImage reference if needed
     }
@@ -158,20 +158,20 @@ public partial class Form1 : Form {
         if (!stateManager.undoRedoManager!.CanUndo)
             return;
 
-        stateManager.undoRedoManager.Undo();
+        stateManager.UndoOperation();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = (Bitmap)stateManager.CurrentImage.Clone();
+        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
     }
     //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
         if (!stateManager.undoRedoManager!.CanRedo)
             return;
 
-        stateManager.undoRedoManager.Redo();
+        stateManager.RedoOperation();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = (Bitmap)stateManager.CurrentImage.Clone();
+        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
     }
 }
 

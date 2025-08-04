@@ -5,12 +5,14 @@ using System.Drawing.Imaging;
 public class StateManager : IDisposable {
     public UndoRedoManager? undoRedoManager;
     public event EventHandler? StateChanged;
-
+    private void OnStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
     public string? ImagePath { get; private set; }
     public bool Dirty { get; private set; }
 
     public Bitmap CurrentImage => undoRedoManager?.CurrentImage
                                   ?? throw new InvalidOperationException("No image loaded.");
+    public bool CanUndo => undoRedoManager?.CanUndo ?? false;
+    public bool CanRedo => undoRedoManager?.CanRedo ?? false;
 
     public StateManager(Bitmap initialImage, string? initialPath = null) {
         undoRedoManager = new UndoRedoManager(initialImage);
@@ -54,6 +56,26 @@ public class StateManager : IDisposable {
         CurrentImage.Save(filePath, format);
         Dirty = false;
     }
+
+
+    public void UndoOperation() {
+        if (undoRedoManager == null || !undoRedoManager.CanUndo)
+            return;
+
+        undoRedoManager.Undo();
+        Dirty = true;
+        OnStateChanged();
+    }
+
+    public void RedoOperation() {
+        if (undoRedoManager == null || !undoRedoManager.CanRedo)
+            return;
+
+        undoRedoManager.Redo();
+        Dirty = true;
+        OnStateChanged();
+    }
+
 
 
     public void Dispose() {
