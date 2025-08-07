@@ -8,6 +8,12 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	  <StripSymbols>true</StripSymbols>
+	  <!-- Remove debug info -->
+	  <InvariantGlobalization>true</InvariantGlobalization>
+	  <!-- Smaller binary -->
+	  <TieredCompilation>false</TieredCompilation>
+	  
   </PropertyGroup>
 
   <ItemGroup>
