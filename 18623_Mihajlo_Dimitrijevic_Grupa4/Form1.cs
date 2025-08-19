@@ -3,7 +3,7 @@ using System.Drawing.Imaging;
 using ImageServiceLibrary.Operations;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class Form1 : Form {
-    private StateManager_r stateManager;
+    private StateManager stateManager;
 
     public Form1() {
         InitializeComponent();
@@ -11,8 +11,6 @@ public partial class Form1 : Form {
         btnRedo.Enabled = false;
 
 
-        var test = StateManager.GetSupportedImageExtensions();
-        var b = 5;
     }
 
     Bitmap workingImage;
@@ -31,7 +29,7 @@ public partial class Form1 : Form {
                     string filePath = sfd.FileName;
                     string ext = Path.GetExtension(filePath);
 
-                    stateManager.SaveCurrentImage(filePath, GetImageFormatFromExtension(ext));
+                    stateManager.SaveCurrentImage(filePath);
                 }
             }
         }
@@ -63,7 +61,7 @@ public partial class Form1 : Form {
 
             if (stateManager == null) {
                 // First-time initialization of StateManager with image and path
-                stateManager = new StateManager_r(img, filePath);
+                stateManager = new StateManager(img, filePath);
                 stateManager.StateChanged += UndoRedoManager_StateChanged;
             }
             else {
@@ -159,7 +157,7 @@ public partial class Form1 : Form {
         if (!stateManager.CanUndo)
             return;
 
-        stateManager.UndoOperation();
+        stateManager.Undo();
 
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
@@ -169,7 +167,7 @@ public partial class Form1 : Form {
         if (!stateManager.CanRedo)
             return;
 
-        stateManager.RedoOperation();
+        stateManager.Redo();
 
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);

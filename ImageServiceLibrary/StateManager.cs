@@ -6,13 +6,14 @@ namespace ImageServiceLibrary;
 
 public class StateManager : IDisposable {
     private readonly Stack<IOperation> _undoStack = new();
-    private readonly Stack<IOperation> redoStack = new();
-    private Bitmap _currentImage;
+    private readonly Stack<IOperation> _redoStack = new();
+    public Bitmap CurrentImage { get; private set; }
+    private int CurrentPixelSize { get; set; }
     public string? ImagePath { get; private set; }
     public bool Dirty { get; private set; }
 
     public bool CanUndo => _undoStack.Count > 1;
-    public bool CanRedo => redoStack.Count > 0;
+    public bool CanRedo => _redoStack.Count > 0;
 
     public event EventHandler? StateChanged;
 
@@ -20,11 +21,18 @@ public class StateManager : IDisposable {
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
+        Dirty = true;
+    }
+
     public StateManager(Bitmap initialImage, string imagePath) {
 
-        _currentImage = initialImage ?? throw new ArgumentNullException(nameof(initialImage));
-        _undoStack.Push(new NoOperation(_currentImage));
+        CurrentImage = initialImage ?? throw new ArgumentNullException(nameof(initialImage));
+        _undoStack.Push(new NoOperation(CurrentImage));
         ImagePath = imagePath;
+        Dirty = false;
+        CurrentPixelSize = 2;
+        StateChanged += UndoRedoManager_StateChanged;
     }
 
 
@@ -32,7 +40,7 @@ public class StateManager : IDisposable {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
         
-        if (_currentImage == null)
+        if (CurrentImage == null)
             throw new InvalidOperationException("There is no current image to save.");
 
         var builtinExtensions = GetSupportedImageExtensions();
@@ -40,7 +48,7 @@ public class StateManager : IDisposable {
         var imageExtension = Path.GetExtension(filePath);
 
         if (builtinExtensions.Contains(imageExtension))
-            _currentImage.Save(filePath);
+            CurrentImage.Save(filePath);
                     
 
         Dirty = false;
@@ -54,59 +62,11 @@ public class StateManager : IDisposable {
 
         Dispose();
 
-        _currentImage = newImage;
-        _undoStack.Push(new NoOperation(_currentImage));
+        CurrentImage = newImage;
+        _undoStack.Push(new NoOperation(CurrentImage));
 
         ImagePath = newImagePath;
         Dirty = false;
-    }
-
-
-
-    public void Undo() {
-        if (!CanUndo) return;
-
-        var command = _undoStack.Pop();
-        Bitmap undoImage = command.Undo(_currentImage);
-
-        _currentImage.Dispose();
-        _currentImage = undoImage;
-
-        //RestoreStateUndo(command.Type);
-
-        redoStack.Push(command);
-
-        OnStateChanged();
-    }
-
-    public void Redo() {
-        if (!CanRedo) return;
-
-        var command = redoStack.Pop();
-        Bitmap redoImage = command.Execute(_currentImage);
-
-        _currentImage.Dispose();
-        _currentImage = redoImage;
-
-        _undoStack.Push(command);
-
-        //RestoreStateRedo(command.Type);
-
-        OnStateChanged();
-    }
-
-    private void ClearStack(Stack<IOperation> stack) {
-        while (stack.Count > 0) {
-            if (stack.Peek() is IDisposable disposable)
-                disposable.Dispose();
-            stack.Pop();
-        }
-    }
-
-    public void Dispose() {
-        _currentImage.Dispose();
-        ClearStack(_undoStack);
-        ClearStack(redoStack);
     }
 
     public static List<string> GetSupportedImageExtensions() {
@@ -128,4 +88,111 @@ public class StateManager : IDisposable {
         result.Sort();
         return result;
     }
+
+    #region OPERATIONS
+
+    public void ExecuteSharpen(int kernelSize = 3, int middleFactor = 5) {
+        Sharpen sharpenOperation = new(CurrentImage, kernelSize, middleFactor);
+        ExecuteOperation(sharpenOperation);
+    }
+
+    public void ExecutePixelate() {
+        Pixelate pixelateOperation = new(CurrentImage, CurrentPixelSize);
+        ExecuteOperation(pixelateOperation);
+    }
+
+    public void ExecuteOperation(IOperation command) {
+        Bitmap newImage = command.Execute(CurrentImage);
+
+        UpdateOperationStates(command.Type);
+
+        CurrentImage.Dispose();
+        CurrentImage = newImage;
+
+        _undoStack.Push(command);
+        ClearStack(_redoStack);
+
+        OnStateChanged();
+    }
+    #endregion
+
+    #region UNDO_REDO
+    public void Undo() {
+        if (!CanUndo) return;
+
+        var command = _undoStack.Pop();
+        Bitmap undoImage = command.Undo(CurrentImage);
+
+        CurrentImage.Dispose();
+        CurrentImage = undoImage;
+
+        RestoreStateUndo(command.Type);
+
+        _redoStack.Push(command);
+
+        OnStateChanged();
+    }
+
+    public void Redo() {
+        if (!CanRedo) return;
+
+        var command = _redoStack.Pop();
+        Bitmap redoImage = command.Execute(CurrentImage);
+
+        CurrentImage.Dispose();
+        CurrentImage = redoImage;
+
+        _undoStack.Push(command);
+
+        RestoreStateRedo(command.Type);
+
+        OnStateChanged();
+    }
+
+    private void UpdateOperationStates(OperationType type) {
+        switch (type) {
+            case OperationType.PIXELATE:
+                CurrentPixelSize *= 2;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void RestoreStateUndo(OperationType type) {
+        switch (type) {
+            case OperationType.PIXELATE:
+                CurrentPixelSize /=2;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void RestoreStateRedo(OperationType type) {
+        switch (type) {
+            case OperationType.PIXELATE:
+                CurrentPixelSize *=2;
+                break;
+            default:
+                break;
+        }
+    }
+    #endregion
+
+    #region CLEANUP
+    private void ClearStack(Stack<IOperation> stack) {
+        while (stack.Count > 0) {
+            if (stack.Peek() is IDisposable disposable)
+                disposable.Dispose();
+            stack.Pop();
+        }
+    }
+
+    public void Dispose() {
+        CurrentImage.Dispose();
+        ClearStack(_undoStack);
+        ClearStack(_redoStack);
+    }
+    #endregion
 }
