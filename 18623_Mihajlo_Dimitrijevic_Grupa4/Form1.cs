@@ -3,17 +3,20 @@ using System.Drawing.Imaging;
 using ImageServiceLibrary.Operations;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class Form1 : Form {
-    private  StateManager stateManager;
+    private StateManager_r stateManager;
 
     public Form1() {
         InitializeComponent();
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
-        
+
+
+        var test = StateManager.GetSupportedImageExtensions();
+        var b = 5;
     }
 
     Bitmap workingImage;
-    private readonly string[] allowedExtensions = [".jpg", ".jpeg", ".png", ".bmp", ".gif"];
+    private readonly string[] allowedExtensions = [".jpg", ".jpeg", ".png", ".bmp", ".gif", "cif"];
     private void pbxWorkArea_Click(object sender, EventArgs e) {
         if (stateManager?.Dirty == true) {
             var result = MessageBox.Show(
@@ -60,7 +63,7 @@ public partial class Form1 : Form {
 
             if (stateManager == null) {
                 // First-time initialization of StateManager with image and path
-                stateManager = new StateManager(img, filePath);
+                stateManager = new StateManager_r(img, filePath);
                 stateManager.StateChanged += UndoRedoManager_StateChanged;
             }
             else {
@@ -89,9 +92,8 @@ public partial class Form1 : Form {
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        var pixelateOp = new Sharpen(stateManager.CurrentImage, 3, 5);
-        stateManager.undoRedoManager?.ExecuteOperation(pixelateOp);
-        
+        stateManager.ExecuteSharpen();
+
 
         sw.Stop();
         MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
@@ -106,8 +108,7 @@ public partial class Form1 : Form {
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        var pixelateOp = new Pixelate(stateManager.CurrentImage,3);
-        stateManager.undoRedoManager?.ExecuteOperation(pixelateOp);
+        stateManager.ExecutePixelate();
 
         sw.Stop();
         MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
@@ -149,13 +150,13 @@ public partial class Form1 : Form {
 
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        btnUndo.Enabled = stateManager.undoRedoManager!.CanUndo;
-        btnRedo.Enabled = stateManager.undoRedoManager!.CanRedo;
+        btnUndo.Enabled = stateManager!.CanUndo;
+        btnRedo.Enabled = stateManager!.CanRedo;
     }
 
     private void btnUndo_Click(object sender, EventArgs e) {
 
-        if (!stateManager.undoRedoManager!.CanUndo)
+        if (!stateManager.CanUndo)
             return;
 
         stateManager.UndoOperation();
@@ -165,7 +166,7 @@ public partial class Form1 : Form {
     }
     //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
-        if (!stateManager.undoRedoManager!.CanRedo)
+        if (!stateManager.CanRedo)
             return;
 
         stateManager.RedoOperation();

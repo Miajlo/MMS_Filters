@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Utils; 
-public static class ImageUtils {
+public static class ImageFilterUtils {
     public static int[,] CreateSharpenKernel(int size = 3, int middleFactor = 5) {
         if (size % 2 == 0 || size < 3)
             throw new ArgumentException("Size must be an odd number and >= 3.");

@@ -1,85 +1,131 @@
-﻿using ImageServiceLibrary;
+﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Operations;
 using System.Drawing;
 using System.Drawing.Imaging;
+namespace ImageServiceLibrary;
 
 public class StateManager : IDisposable {
-    public UndoRedoManager? undoRedoManager;
-    public event EventHandler? StateChanged;
-    private void OnStateChanged() => StateChanged?.Invoke(this, EventArgs.Empty);
+    private readonly Stack<IOperation> _undoStack = new();
+    private readonly Stack<IOperation> redoStack = new();
+    private Bitmap _currentImage;
     public string? ImagePath { get; private set; }
     public bool Dirty { get; private set; }
 
-    public Bitmap CurrentImage => undoRedoManager?.CurrentImage
-                                  ?? throw new InvalidOperationException("No image loaded.");
-    public bool CanUndo => undoRedoManager?.CanUndo ?? false;
-    public bool CanRedo => undoRedoManager?.CanRedo ?? false;
+    public bool CanUndo => _undoStack.Count > 1;
+    public bool CanRedo => redoStack.Count > 0;
 
-    public StateManager(Bitmap initialImage, string? initialPath = null) {
-        undoRedoManager = new UndoRedoManager(initialImage);
-        ImagePath = initialPath;
-        Dirty = false;
+    public event EventHandler? StateChanged;
 
-        undoRedoManager.StateChanged += UndoRedoManager_StateChanged;
-    }
-
-    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        Dirty = true;
+    private void OnStateChanged() {
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>
-    /// Replaces the current image and resets undo/redo stacks.
-    /// </summary>
+    public StateManager(Bitmap initialImage, string imagePath) {
+
+        _currentImage = initialImage ?? throw new ArgumentNullException(nameof(initialImage));
+        _undoStack.Push(new NoOperation(_currentImage));
+        ImagePath = imagePath;
+    }
+
+
+    public void SaveCurrentImage(string filePath) {
+        if (string.IsNullOrEmpty(filePath))
+            throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
+        
+        if (_currentImage == null)
+            throw new InvalidOperationException("There is no current image to save.");
+
+        var builtinExtensions = GetSupportedImageExtensions();
+
+        var imageExtension = Path.GetExtension(filePath);
+
+        if (builtinExtensions.Contains(imageExtension))
+            _currentImage.Save(filePath);
+                    
+
+        Dirty = false;
+    }
+
     public void SetCurrentImage(Bitmap newImage, string? newImagePath = null) {
-        if (newImage == null) throw new ArgumentNullException(nameof(newImage));
+        if (newImage == null) 
+            throw new ArgumentNullException(nameof(newImage));
 
         // Dispose old UndoRedoManager and image inside it
-        undoRedoManager?.Dispose();
 
-        // Create new UndoRedoManager with new image
-        undoRedoManager = new UndoRedoManager(newImage);
-        undoRedoManager.StateChanged += UndoRedoManager_StateChanged;
+        Dispose();
+
+        _currentImage = newImage;
+        _undoStack.Push(new NoOperation(_currentImage));
 
         ImagePath = newImagePath;
         Dirty = false;
     }
 
-    // The rest of your StateManager methods, e.g., ExecuteOperation, Undo, Redo, Dispose, etc.
-
-    public void SaveCurrentImage(string filePath, ImageFormat format) {
-        if (string.IsNullOrEmpty(filePath))
-            throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
-
-        if (CurrentImage == null)
-            throw new InvalidOperationException("There is no current image to save.");
-
-        CurrentImage.Save(filePath, format);
-        Dirty = false;
-    }
 
 
-    public void UndoOperation() {
-        if (undoRedoManager == null || !undoRedoManager.CanUndo)
-            return;
+    public void Undo() {
+        if (!CanUndo) return;
 
-        undoRedoManager.Undo();
-        Dirty = true;
+        var command = _undoStack.Pop();
+        Bitmap undoImage = command.Undo(_currentImage);
+
+        _currentImage.Dispose();
+        _currentImage = undoImage;
+
+        //RestoreStateUndo(command.Type);
+
+        redoStack.Push(command);
+
         OnStateChanged();
     }
 
-    public void RedoOperation() {
-        if (undoRedoManager == null || !undoRedoManager.CanRedo)
-            return;
+    public void Redo() {
+        if (!CanRedo) return;
 
-        undoRedoManager.Redo();
-        Dirty = true;
+        var command = redoStack.Pop();
+        Bitmap redoImage = command.Execute(_currentImage);
+
+        _currentImage.Dispose();
+        _currentImage = redoImage;
+
+        _undoStack.Push(command);
+
+        //RestoreStateRedo(command.Type);
+
         OnStateChanged();
     }
 
-
+    private void ClearStack(Stack<IOperation> stack) {
+        while (stack.Count > 0) {
+            if (stack.Peek() is IDisposable disposable)
+                disposable.Dispose();
+            stack.Pop();
+        }
+    }
 
     public void Dispose() {
-        undoRedoManager?.Dispose();
-        ImagePath = null;
+        _currentImage.Dispose();
+        ClearStack(_undoStack);
+        ClearStack(redoStack);
+    }
+
+    public static List<string> GetSupportedImageExtensions() {
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        ImageCodecInfo[] codecs = ImageCodecInfo.GetImageEncoders();
+
+        foreach (ImageCodecInfo codec in codecs) {
+            string[] codecExtensions = codec!.FilenameExtension!.Split(';');
+            foreach (string ext in codecExtensions) {
+                string cleanExt = ext.Replace("*", "").ToLowerInvariant().Trim();
+                if (!string.IsNullOrEmpty(cleanExt)) {
+                    extensions.Add(cleanExt);
+                }
+            }
+        }
+
+        var result = extensions.ToList();
+        result.Sort();
+        return result;
     }
 }

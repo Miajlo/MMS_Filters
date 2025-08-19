@@ -14,6 +14,8 @@ public abstract class NonLinearOperation : IOperation {
         this.previousState = new Bitmap(previousState); // clone once here
     }
 
+    public abstract OperationType Type { get; }
+
     public Bitmap Execute(Bitmap input) {
         ArgumentNullException.ThrowIfNull(input);        
         return ApplyInternal(input);

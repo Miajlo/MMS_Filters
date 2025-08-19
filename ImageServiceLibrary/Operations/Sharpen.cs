@@ -1,17 +1,14 @@
 ﻿using ImageServiceLibrary.Interfaces;
 using ImageServiceLibrary.Utils;
-using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
 public sealed class Sharpen : NonLinearOperation {
     private int KernelSize { get; init; }
     private int MiddleFactor { get; init; }
+
+    public override OperationType Type => OperationType.SHARPEN;
 
     public Sharpen(Bitmap currImg, int kernelSize, int middleFactor) : base(currImg) {
         KernelSize = kernelSize;
@@ -21,7 +18,7 @@ public sealed class Sharpen : NonLinearOperation {
     protected override Bitmap ApplyInternal(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height);
 
-        int[,] kernel = ImageUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
+        int[,] kernel = ImageFilterUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
 
         BitmapData srcData = source.LockBits(
             new Rectangle(0, 0, source.Width, source.Height),
@@ -82,7 +79,7 @@ public sealed class Sharpen : NonLinearOperation {
                 int endX = Math.Min(startX + tileWidth, width - radius);
 
                 // Process tile with optimized inner loops
-                for (int y = startY; y < endY; y++) {
+                for (int y = startY; y < endY; ++y) {
                     byte* dstRow = dstPtr + y * stride;
                     byte* srcBase = srcPtr + y * stride;
 
@@ -94,10 +91,10 @@ public sealed class Sharpen : NonLinearOperation {
                         // Pixel 1
                         int blue1 = 0, green1 = 0, red1 = 0;
                         byte* centerPixel1 = srcBase + x * 3;
-
+                        int xind3 = x * 3, xind3_3= xind3 + 3;
                         // Pixel 2  
                         int blue2 = 0, green2 = 0, red2 = 0;
-                        byte* centerPixel2 = srcBase + (x + 1) * 3;
+                        byte* centerPixel2 = srcBase + xind3_3;
 
                         // Process both pixels in same kernel loop for better cache usage
                         for (int k = 0; k < kernelLength; k++) {
@@ -122,27 +119,24 @@ public sealed class Sharpen : NonLinearOperation {
                         green1 = (green1 & ~(green1 >> 31));
                         red1 = (red1 & ~(red1 >> 31));
 
-                        blue2 = (blue2 & ~(blue2 >> 31));
-                        green2 = (green2 & ~(green2 >> 31));
-                        red2 = (red2 & ~(red2 >> 31));
+                        blue2 &= ~(blue2 >> 31);
+                        green2 &= ~(green2 >> 31);
+                        red2 &= ~(red2 >> 31);
 
-                        // Write both pixels
-                        int dstIndex1 = x * 3;
-                        int dstIndex2 = (x + 1) * 3;
+                        dstRow[xind3] = (byte)(blue1 | ((255 - blue1) >> 31));
+                        dstRow[xind3 + 1] = (byte)(green1 | ((255 - green1) >> 31));
+                        dstRow[xind3 + 2] = (byte)(red1 | ((255 - red1) >> 31));
 
-                        dstRow[dstIndex1] = (byte)(blue1 | ((255 - blue1) >> 31));
-                        dstRow[dstIndex1 + 1] = (byte)(green1 | ((255 - green1) >> 31));
-                        dstRow[dstIndex1 + 2] = (byte)(red1 | ((255 - red1) >> 31));
-
-                        dstRow[dstIndex2] = (byte)(blue2 | ((255 - blue2) >> 31));
-                        dstRow[dstIndex2 + 1] = (byte)(green2 | ((255 - green2) >> 31));
-                        dstRow[dstIndex2 + 2] = (byte)(red2 | ((255 - red2) >> 31));
+                        dstRow[xind3_3] = (byte)(blue2 | ((255 - blue2) >> 31));
+                        dstRow[xind3_3+ 1] = (byte)(green2 | ((255 - green2) >> 31));
+                        dstRow[xind3_3 + 2] = (byte)(red2 | ((255 - red2) >> 31));
                     }
 
                     // Handle remaining pixels
                     for (; x < endX; x++) {
                         int blue = 0, green = 0, red = 0;
-                        byte* centerPixel = srcBase + x * 3;
+                        int x3  = x * 3;
+                        byte* centerPixel = srcBase + x3;
 
                         for (int k = 0; k < kernelLength; k++) {
                             byte* pixel = centerPixel + kernelOffsets[k];
@@ -152,14 +146,13 @@ public sealed class Sharpen : NonLinearOperation {
                             red += pixel[2] * kernelVal;
                         }
 
-                        blue = (blue & ~(blue >> 31));
-                        green = (green & ~(green >> 31));
-                        red = (red & ~(red >> 31));
+                        blue &= ~(blue >> 31);
+                        green &= ~(green >> 31);
+                        red &= ~(red >> 31);
 
-                        int dstIndex = x * 3;
-                        dstRow[dstIndex] = (byte)(blue | ((255 - blue) >> 31));
-                        dstRow[dstIndex + 1] = (byte)(green | ((255 - green) >> 31));
-                        dstRow[dstIndex + 2] = (byte)(red | ((255 - red) >> 31));
+                        dstRow[x3] = (byte)(blue | ((255 - blue) >> 31));
+                        dstRow[x3+ 1] = (byte)(green | ((255 - green) >> 31));
+                        dstRow[x3 + 2] = (byte)(red | ((255 - red) >> 31));
                     }
                 }
             });
