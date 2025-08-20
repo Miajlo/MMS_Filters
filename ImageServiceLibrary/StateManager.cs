@@ -49,7 +49,7 @@ public class StateManager : IDisposable {
 
         if (builtinExtensions.Contains(imageExtension))
             CurrentImage.Save(filePath);
-                    
+                           
 
         Dirty = false;
     }

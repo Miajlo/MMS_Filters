@@ -1,6 +1,7 @@
 using ImageServiceLibrary;
 using System.Drawing.Imaging;
 using ImageServiceLibrary.Operations;
+using Microsoft.VisualBasic.ApplicationServices;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class Form1 : Form {
     private StateManager stateManager;
@@ -171,6 +172,12 @@ public partial class Form1 : Form {
 
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+    }
+
+    private void button1_Click(object sender, EventArgs e) {
+        var currentCustom = new CustomImageFormat(stateManager.CurrentImage);
+
+        currentCustom.Save("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
     }
 }
 
