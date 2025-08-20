@@ -69,32 +69,33 @@ public unsafe class CustomImageFormat : ICustomImageFormat {
         using var fs = new FileStream(filename, FileMode.Create);
         using var bw = new BinaryWriter(fs);
 
-        // Write header
+        // Header
         bw.Write(System.Text.Encoding.ASCII.GetBytes(Magic));
         bw.Write(Width);
         bw.Write(Height);
         bw.Write(DownsamplingMode);
 
-        // Compress each plane in parallel using tasks
-        var yTask = Task.Run(() => LZSS.Compress(Y));
-        var uTask = Task.Run(() => LZSS.Compress(U));
-        var vTask = Task.Run(() => LZSS.Compress(V));
-
+        // Compress planes in parallel
+        var yTask = Task.Run(() => Huffman.Compress(Y));
+        var uTask = Task.Run(() => Huffman.Compress(U));
+        var vTask = Task.Run(() => Huffman.Compress(V));
         Task.WaitAll(yTask, uTask, vTask);
 
-        byte[] yComp = yTask.Result;
-        byte[] uComp = uTask.Result;
-        byte[] vComp = vTask.Result;
+        var yResult = yTask.Result;
+        var uResult = uTask.Result;
+        var vResult = vTask.Result;
 
-        void WritePlane(byte[] raw, byte[] comp) {
-            bw.Write(raw.Length);   // original length
-            bw.Write(comp.Length);  // compressed length
-            bw.Write(comp);
+        void WritePlane((byte[] CompressedData, byte[] TreeData, int OriginalLength) plane) {
+            bw.Write(plane.OriginalLength);
+            bw.Write(plane.CompressedData.Length);
+            bw.Write(plane.TreeData.Length);
+            bw.Write(plane.TreeData);
+            bw.Write(plane.CompressedData);
         }
 
-        WritePlane(Y, yComp);
-        WritePlane(U, uComp);
-        WritePlane(V, vComp);
+        WritePlane(yResult);
+        WritePlane(uResult);
+        WritePlane(vResult);
     }
 
     public void Load(string filename) {
@@ -113,30 +114,29 @@ public unsafe class CustomImageFormat : ICustomImageFormat {
             throw new Exception("Unsupported downsampling mode");
 
         // Read planes
-        byte[] ReadPlane(out int originalLength) {
-            originalLength = br.ReadInt32();
-            int compLength = br.ReadInt32();
-            return br.ReadBytes(compLength);
+        (byte[] CompressedData, byte[] TreeData, int OriginalLength) ReadPlane() {
+            int origLen = br.ReadInt32();
+            int compLen = br.ReadInt32();
+            int treeLen = br.ReadInt32();
+            byte[] treeData = br.ReadBytes(treeLen);
+            byte[] compData = br.ReadBytes(compLen);
+            return (compData, treeData, origLen);
         }
 
-        int yLen, uLen, vLen;
-        byte[] yComp = ReadPlane(out yLen);
-        byte[] uComp = ReadPlane(out uLen);
-        byte[] vComp = ReadPlane(out vLen);
+        var yPlane = ReadPlane();
+        var uPlane = ReadPlane();
+        var vPlane = ReadPlane();
 
-        // Decompress in parallel using tasks
-        var yTask = Task.Run(() => LZSS.Decompress(yComp, yLen));
-        var uTask = Task.Run(() => LZSS.Decompress(uComp, uLen));
-        var vTask = Task.Run(() => LZSS.Decompress(vComp, vLen));
-
+        // Decompress in parallel
+        var yTask = Task.Run(() => Huffman.Decompress(yPlane.CompressedData, yPlane.TreeData, yPlane.OriginalLength));
+        var uTask = Task.Run(() => Huffman.Decompress(uPlane.CompressedData, uPlane.TreeData, uPlane.OriginalLength));
+        var vTask = Task.Run(() => Huffman.Decompress(vPlane.CompressedData, vPlane.TreeData, vPlane.OriginalLength));
         Task.WaitAll(yTask, uTask, vTask);
 
-        // Assign decompressed results
         Y = yTask.Result;
         U = uTask.Result;
         V = vTask.Result;
     }
-
 
 
     public Bitmap ToBitmap() {
