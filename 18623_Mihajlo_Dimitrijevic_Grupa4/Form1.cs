@@ -134,20 +134,6 @@ public partial class Form1 : Form {
     }
 
 
-
-    ImageFormat GetImageFormatFromExtension(string ext) {
-        ext = ext.ToLowerInvariant();
-        return ext switch {
-            ".jpg" or ".jpeg" => ImageFormat.Jpeg,
-            ".png" => ImageFormat.Png,
-            ".bmp" => ImageFormat.Bmp,
-            ".gif" => ImageFormat.Gif,
-            ".tiff" or ".tif" => ImageFormat.Tiff,
-            _ => ImageFormat.Png // default fallback
-        };
-    }
-
-
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
         btnUndo.Enabled = stateManager!.CanUndo;
         btnRedo.Enabled = stateManager!.CanRedo;
@@ -175,9 +161,26 @@ public partial class Form1 : Form {
     }
 
     private void button1_Click(object sender, EventArgs e) {
-        var currentCustom = new CustomImageFormat(stateManager.CurrentImage);
+        if(stateManager == null || stateManager.CurrentImage == null) {
+            var customImgFormat = new CustomImageFormat();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            customImgFormat.Load("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
+            sw.Stop();
+            MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
+            stateManager = new(customImgFormat.ToBitmap(), "C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
+            pbxWorkArea.Image = stateManager.CurrentImage;
+            return;
+        }
 
+
+        var currentCustom = new CustomImageFormat();
+        currentCustom.FromBitmap(stateManager.CurrentImage);
+        var sw1 = System.Diagnostics.Stopwatch.StartNew();
+        
         currentCustom.Save("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
+
+        sw1.Stop();
+        MessageBox.Show($"Ellapsed: {sw1.Elapsed.TotalMilliseconds}");
     }
 }
 
