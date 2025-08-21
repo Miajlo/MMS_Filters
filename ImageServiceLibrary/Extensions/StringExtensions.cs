@@ -27,7 +27,7 @@ public static class StringExtensions {
 
         foreach (ImageCodecInfo codec in codecs) {
             // Check if any of the codec's file extensions match our extension
-            string[] extensions = codec.FilenameExtension.Split(';');
+            string[] extensions = codec.FilenameExtension!.Split(';');
             foreach (string ext in extensions) {
                 // Remove the "*" from "*.jpg" format
                 string cleanExt = ext.Replace("*", "").ToLowerInvariant();
