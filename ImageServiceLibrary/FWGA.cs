@@ -6,20 +6,20 @@ using System.IO;
 
 namespace ImageServiceLibrary;
 
-public unsafe class CustomImageFormat : ICustomImageFormat {
+public unsafe class FWGA : ICustomImageFormat {
     private const string Magic = "MYIM"; // 4 bytes magic number
     private const byte DownsamplingMode = 1; // 1 = 4:2:0
 
     public int Width { get; private set; }
     public int Height { get; private set; }
 
-    public string Extension => "fwca";
+    public string Extension => ".fwca";
 
     private byte[] Y;
     private byte[] U;
     private byte[] V;
 
-    public CustomImageFormat() {
+    public FWGA() {
         Y = Array.Empty<byte>();
         U = Array.Empty<byte>();
         V = Array.Empty<byte>();

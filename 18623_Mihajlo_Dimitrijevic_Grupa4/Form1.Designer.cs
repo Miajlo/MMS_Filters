@@ -43,7 +43,8 @@
             pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
-            pbxWorkArea.Click += pbxWorkArea_Click;
+            pbxWorkArea.MouseClick += pbxWorkArea_Click;
+            pbxWorkArea.Paint += EmptyWorkspaceHandler;
             // 
             // btnSharpen
             // 

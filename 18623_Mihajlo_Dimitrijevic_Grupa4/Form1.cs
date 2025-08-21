@@ -14,37 +14,62 @@ public partial class Form1 : Form {
 
     }
 
-    Bitmap workingImage;
-    private readonly string[] allowedExtensions = [".jpg", ".jpeg", ".png", ".bmp", ".gif", "cif"];
-    private void pbxWorkArea_Click(object sender, EventArgs e) {
-        if (stateManager?.Dirty == true) {
-            var result = MessageBox.Show(
-                "Do you want to save changes to the file?",
-                "Save File",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
+    private void EmptyWorkspaceHandler(object sender, PaintEventArgs e) {
+        var pb = (PictureBox)sender;
 
-            if (result == DialogResult.Yes) {
-                using SaveFileDialog sfd = new();
-                if (sfd.ShowDialog() == DialogResult.OK) {
-                    string filePath = sfd.FileName;
-                    string ext = Path.GetExtension(filePath);
-
-                    stateManager.SaveCurrentImage(filePath);
-                }
+        // If no image is set, draw placeholder text
+        if (pb.Image == null) {
+            string placeholder = "Click to open image";
+            using (Font font = new Font("Segoe UI", 12, FontStyle.Italic))
+            using (Brush brush = new SolidBrush(Color.Gray)) {
+                SizeF textSize = e.Graphics.MeasureString(placeholder, font);
+                float x = (pb.Width - textSize.Width) / 2;
+                float y = (pb.Height - textSize.Height) / 2;
+                e.Graphics.DrawString(placeholder, font, brush, x, y);
             }
         }
+    }
 
-        using OpenFileDialog ofd = new();
-        if (ofd.ShowDialog() == DialogResult.OK) {
-            LoadImage(ofd.FileName);
+    private void pbxWorkArea_Click(object sender, MouseEventArgs e) {
+        var pb = (PictureBox)sender;
+
+        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control) {
+            // Ctrl + LeftClick  remove image
+            pb.Image?.Dispose();
+            pb.Image = null;
+
+            stateManager.Dispose();
+            stateManager = null!;      // reset StateManager
+            btnUndo.Enabled = false;
+            btnRedo.Enabled = false;
+
+            pb.Invalidate();          // show placeholder text
+        }
+        else if (e.Button == MouseButtons.Left) {
+            // Normal left-click  load image
+            if (stateManager?.Dirty == true) {
+                var result = MessageBox.Show(
+                    "Do you want to save changes to the file?",
+                    "Save File",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+
+                if (result == DialogResult.Yes) {
+                    using SaveFileDialog sfd = new();
+                    if (sfd.ShowDialog() == DialogResult.OK) {
+                        string filePath = sfd.FileName;
+                        stateManager.SaveCurrentImage(filePath);
+                    }
+                }
+            }
+
+            using OpenFileDialog ofd = new();
+            if (ofd.ShowDialog() == DialogResult.OK)
+                LoadImage(ofd.FileName);  // your existing method
+            
         }
     }
 
-    private bool IsImageFile(string path) {
-        string ext = Path.GetExtension(path).ToLowerInvariant();
-        return allowedExtensions.Contains(ext);
-    }
 
     private void LoadImage(string filePath) {
         if (!File.Exists(filePath)) {
@@ -52,10 +77,6 @@ public partial class Form1 : Form {
             return;
         }
 
-        if (!IsImageFile(filePath)) {
-            MessageBox.Show("Unsupported image format.");
-            return;
-        }
 
         try {
             var img = new Bitmap(filePath);
@@ -130,7 +151,7 @@ public partial class Form1 : Form {
         sw.Stop();
         MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
 
-        pbxWorkArea.Image = workingImage;
+        //pbxWorkArea.Image = workingImage;
     }
 
 
@@ -162,7 +183,7 @@ public partial class Form1 : Form {
 
     private void button1_Click(object sender, EventArgs e) {
         if(stateManager == null || stateManager.CurrentImage == null) {
-            var customImgFormat = new CustomImageFormat();
+            var customImgFormat = new FWGA();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             customImgFormat.Load("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
             sw.Stop();
@@ -173,7 +194,7 @@ public partial class Form1 : Form {
         }
 
 
-        var currentCustom = new CustomImageFormat();
+        var currentCustom = new FWGA();
         currentCustom.FromBitmap(stateManager.CurrentImage);
         var sw1 = System.Diagnostics.Stopwatch.StartNew();
         

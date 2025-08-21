@@ -1,5 +1,7 @@
-﻿using ImageServiceLibrary.Interfaces;
+﻿using ImageServiceLibrary.Extensions;
+using ImageServiceLibrary.Interfaces;
 using ImageServiceLibrary.Operations;
+using ImageServiceLibrary.Utils;
 using System.Drawing;
 using System.Drawing.Imaging;
 namespace ImageServiceLibrary;
@@ -36,6 +38,26 @@ public class StateManager : IDisposable {
     }
 
 
+    public void LoadImage(string filePath) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+
+        var imageExtension = Path.GetExtension(filePath);
+
+        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
+
+        if (builtinExtensions.Contains(imageExtension)) {
+            CurrentImage = new Bitmap(filePath);
+        }
+        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+            format.Load(filePath);
+            CurrentImage = format.ToBitmap();
+        }
+        else
+            throw new InvalidOperationException("Invalid image format detected");
+
+    }
+
+
     public void SaveCurrentImage(string filePath) {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
@@ -43,14 +65,18 @@ public class StateManager : IDisposable {
         if (CurrentImage == null)
             throw new InvalidOperationException("There is no current image to save.");
 
-        var builtinExtensions = GetSupportedImageExtensions();
+        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
 
         var imageExtension = Path.GetExtension(filePath);
 
         if (builtinExtensions.Contains(imageExtension))
-            CurrentImage.Save(filePath);
-                           
-
+            CurrentImage.Save(filePath, imageExtension.ToImageFormat());
+        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+            format.FromBitmap(CurrentImage);
+            format.Save(filePath);
+        }
+        else
+            throw new InvalidOperationException("Invalid image format detected");
         Dirty = false;
     }
 
@@ -68,26 +94,7 @@ public class StateManager : IDisposable {
         ImagePath = newImagePath;
         Dirty = false;
     }
-
-    public static List<string> GetSupportedImageExtensions() {
-        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        ImageCodecInfo[] codecs = ImageCodecInfo.GetImageEncoders();
-
-        foreach (ImageCodecInfo codec in codecs) {
-            string[] codecExtensions = codec!.FilenameExtension!.Split(';');
-            foreach (string ext in codecExtensions) {
-                string cleanExt = ext.Replace("*", "").ToLowerInvariant().Trim();
-                if (!string.IsNullOrEmpty(cleanExt)) {
-                    extensions.Add(cleanExt);
-                }
-            }
-        }
-
-        var result = extensions.ToList();
-        result.Sort();
-        return result;
-    }
+   
 
     #region OPERATIONS
 
