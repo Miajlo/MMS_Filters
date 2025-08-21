@@ -19,7 +19,11 @@ public unsafe class CustomImageFormat : ICustomImageFormat {
     private byte[] U;
     private byte[] V;
 
-    public CustomImageFormat() { }
+    public CustomImageFormat() {
+        Y = Array.Empty<byte>();
+        U = Array.Empty<byte>();
+        V = Array.Empty<byte>();
+    }
 
     public void FromBitmap(Bitmap bmp) {
         Width = bmp.Width;

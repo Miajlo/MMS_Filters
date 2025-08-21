@@ -3,9 +3,11 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.9.34728.123
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "18623_Mihajlo_Dimitrijevic_Grupa4", "18623_Mihajlo_Dimitrijevic_Grupa4\18623_Mihajlo_Dimitrijevic_Grupa4.csproj", "{C7B88109-E58F-481A-821E-950FE62D92BA}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "18623_Mihajlo_Dimitrijevic_Grupa4", "18623_Mihajlo_Dimitrijevic_Grupa4\18623_Mihajlo_Dimitrijevic_Grupa4.csproj", "{C7B88109-E58F-481A-821E-950FE62D92BA}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ImageServiceLibrary", "ImageServiceLibrary\ImageServiceLibrary.csproj", "{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ImageServiceLibrary", "ImageServiceLibrary\ImageServiceLibrary.csproj", "{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "18623_Mihajlo_Dimitrijevic_Grupa4_TESTS", "18623_Mihajlo_Dimitrijevic_Grupa4_TESTS\18623_Mihajlo_Dimitrijevic_Grupa4_TESTS.csproj", "{683D7379-98FB-426C-8746-D1E51D712811}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -21,6 +23,10 @@ Global
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{683D7379-98FB-426C-8746-D1E51D712811}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{683D7379-98FB-426C-8746-D1E51D712811}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{683D7379-98FB-426C-8746-D1E51D712811}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{683D7379-98FB-426C-8746-D1E51D712811}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

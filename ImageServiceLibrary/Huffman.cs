@@ -1,4 +1,5 @@
-﻿using System;
+﻿using ImageServiceLibrary.Models;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -9,63 +10,45 @@ using System.Runtime.InteropServices;
 using System.Xml.Linq;
 
 namespace ImageServiceLibrary;
-public struct Code { 
-    public Code(int bits, int lenght) {
-        Bits = bits;
-        Length = lenght;
-    }
 
-    public int Bits { get; set; }
-    public int Length { get; set; }
-} // Bits = packed bits, Length = number of bits
 public static unsafe class Huffman {
-    private struct StackItem {
-        public int NodeIndex;
-        public int Bits;
-        public int Length;
-        public StackItem(int nodeIndex, int bits, int length) {
-            NodeIndex = nodeIndex; Bits = bits; Length = length;
-        }
-    }
-    private struct Node {
-        public byte Value;      // valid only when IsLeaf == true
-        public int Frequency;
-        public int Left;        // index of left child or -1
-        public int Right;       // index of right child or -1
-        public bool IsLeaf;
-    }
+
+    public static int MaxCodeLength = 39;
+
     public static (byte[] CompressedData, byte[] TreeData, int OriginalLength) Compress(byte[] input) {
-        if (input == null || input.Length == 0) return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
+        if (input == null || input.Length == 0)
+            return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
 
         // Build frequency table
         Span<int> freq = stackalloc int[256];
-        for (int i = 0; i < input.Length; ++i) freq[input[i]]++;
+        for (int i = 0; i < input.Length; ++i)
+            freq[input[i]]++;
 
-        // Build leaves into node pool and priority queue of indices
-        var nodes = new List<Node>(256);
-        var pq = new PriorityQueue<int, int>(); // stores nodeIndex with priority = frequency
+        // Build leaves
+        var nodes = new List<HuffmanNode>(256);
+        var pq = new PriorityQueue<int, int>();
 
         for (int s = 0; s < 256; ++s) {
             int f = freq[s];
             if (f > 0) {
-                nodes.Add(new Node { Value = (byte)s, Frequency = f, Left = -1, Right = -1, IsLeaf = true });
+                nodes.Add(new HuffmanNode { Value = (byte)s, Frequency = f, Left = -1, Right = -1, IsLeaf = true });
                 pq.Enqueue(nodes.Count - 1, f);
             }
         }
 
-        if (nodes.Count == 0) return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
+        if (nodes.Count == 0)
+            return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
 
         // Build internal nodes
         while (pq.Count > 1) {
             int leftIdx = pq.Dequeue();
             int rightIdx = pq.Dequeue();
 
-            var parent = new Node {
+            var parent = new HuffmanNode {
                 Left = leftIdx,
                 Right = rightIdx,
                 Frequency = nodes[leftIdx].Frequency + nodes[rightIdx].Frequency,
-                IsLeaf = false,
-                Value = 0
+                IsLeaf = false
             };
 
             nodes.Add(parent);
@@ -74,10 +57,9 @@ public static unsafe class Huffman {
 
         int rootIdx = pq.Dequeue();
 
-        // Build code table (span of 256 codes)
+        // Build code table
         Span<Code> codes = stackalloc Code[256];
 
-        // Special-case: single symbol tree -> give it a 1-bit code (0)
         if (nodes[rootIdx].IsLeaf) {
             codes[nodes[rootIdx].Value] = new Code(0, 1);
         }
@@ -85,48 +67,58 @@ public static unsafe class Huffman {
             BuildCodesIterative(nodes, rootIdx, ref codes);
         }
 
-        // Encode input into bits (MSB-first per-code)
+        // Encode
         int inputLength = input.Length;
-        int bitCount = 0;
+        uint bitCount = 0;
         ulong bitBuffer = 0;
-        var output = new List<byte>((inputLength * 3) / 2); // heuristic reserve
+        var output = new List<byte>((inputLength * 3) / 2);
 
-        // using safe indexing loop — simple and efficient
         for (int i = 0; i < inputLength; ++i) {
-            byte b = input[i];
-            ref var code = ref codes[b];   // avoid struct copy
-            int bits = code.Bits;
-            int len = code.Length;
+            ref var code = ref codes[input[i]];
+            ulong bits = code.Bits;
+            uint len = code.Length;
 
-            bitBuffer = (bitBuffer << len) | (uint)bits;
+            // Pack into buffer (MSB-first)
+            bitBuffer = (bitBuffer << (int)len) | bits;
             bitCount += len;
 
-            // flush whole bytes
+            // Flush whole bytes
             while (bitCount >= 8) {
+                int shift = (int)(bitCount - 8);
+                byte b = (byte)(bitBuffer >> shift);
+                output.Add(b);
+
                 bitCount -= 8;
-                output.Add((byte)(bitBuffer >> bitCount));
-                if (bitCount > 0)
-                    bitBuffer &= (1UL << bitCount) - 1;
-                else
-                    bitBuffer = 0;
+                // keep only the remaining low bits
+                bitBuffer &= (1UL << shift) - 1;
             }
         }
 
-        // flush remaining bits (pad LSBs with zeros)
+        // Flush leftovers
         if (bitCount > 0) {
-            output.Add((byte)(bitBuffer << (8 - bitCount)));
+            byte b = (byte)(bitBuffer << (int)(8 - bitCount));
+            output.Add(b);
         }
 
         var compressed = output.ToArray();
-
-        // Serialize tree (pre-order) using indices stack
         var treeBytesList = SerializeTree(nodes, rootIdx);
 
         return (compressed, treeBytesList.ToArray(), input.Length);
     }
 
+    // Build codes using DFS stack
+    private static void FixTooLongCodes(ref Span<Code> codes) {
+        for (int i = 0; i < codes.Length; i++) {
+            ref var c = ref codes[i]; // avoids bounds-check on every access
+            if (c.Length > (uint)MaxCodeLength) {
+                c.Length = (uint)MaxCodeLength;
+                c.Bits &= (1UL << MaxCodeLength) - 1;
+            }
+        }
+    }
+
     // Iterative code builder using node indices and a small StackItem struct
-    static void BuildCodesIterative(List<Node> nodes, int rootIdx, ref Span<Code> codes) {
+    public static void BuildCodesIterative(List<HuffmanNode> nodes, int rootIdx, ref Span<Code> codes) {
         var stack = new Stack<StackItem>(32);
         stack.Push(new StackItem(rootIdx, 0, 0));
         var span = CollectionsMarshal.AsSpan(nodes);
@@ -137,12 +129,12 @@ public static unsafe class Huffman {
 
             if (node.IsLeaf) {
                 // For safety, if a leaf ended up with length 0 (single symbol), give length 1
-                int length = item.Length == 0 ? 1 : item.Length;
+                uint length = item.Length == 0 ? 1 : item.Length;
                 codes[node.Value] = new Code(item.Bits, length);
                 continue;
             }
 
-            int nextLength = item.Length + 1;
+            uint nextLength = item.Length + 1;
             // push right then left so left is processed first when popped
             if (node.Right != -1) stack.Push(new StackItem(node.Right, (item.Bits << 1) | 1, nextLength));
             if (node.Left != -1) stack.Push(new StackItem(node.Left, (item.Bits << 1), nextLength));
@@ -150,7 +142,7 @@ public static unsafe class Huffman {
     }
 
     // Serialize tree using index-based stack (preorder: 1,symbol for leaf; 0 for internal)
-    static List<byte> SerializeTree(List<Node> nodes, int rootIdx) {
+    public static List<byte> SerializeTree(List<HuffmanNode> nodes, int rootIdx) {
         var outBytes = new List<byte>(nodes.Count * 2);
         var st = new Stack<int>(32);
         st.Push(rootIdx);
@@ -180,9 +172,9 @@ public static unsafe class Huffman {
     // Helpers used by both decompressors
     // Deserializes preorder-format treeData (1, symbol) for leaves and 0 for internal nodes
     // into a pool (List<Node>) where children are indices and returns root index via out.
-    static List<Node> DeserializeToPool(byte[] treeData, out int rootIdx) {
+    public static List<HuffmanNode> DeserializeToPool(byte[] treeData, out int rootIdx) {
         if (treeData == null) throw new ArgumentNullException(nameof(treeData));
-        var nodes = new List<Node>(treeData.Length);
+        var nodes = new List<HuffmanNode>(treeData.Length);
         var stack = new Stack<int>();
         int i = 0;
         rootIdx = -1;
@@ -195,10 +187,10 @@ public static unsafe class Huffman {
                 if (i >= treeData.Length) throw new ArgumentException("Invalid tree data");
                 byte value = treeData[i++];
                 // Note: adapt this if your Node struct stores Value as nullable
-                nodes.Add(new Node { Value = value, Left = -1, Right = -1, IsLeaf = true });
+                nodes.Add(new HuffmanNode { Value = value, Left = -1, Right = -1, IsLeaf = true });
             }
             else {
-                nodes.Add(new Node { Value = 0, Left = -1, Right = -1, IsLeaf = false });
+                nodes.Add(new HuffmanNode { Value = 0, Left = -1, Right = -1, IsLeaf = false });
             }
 
             if (rootIdx == -1) rootIdx = idx;
