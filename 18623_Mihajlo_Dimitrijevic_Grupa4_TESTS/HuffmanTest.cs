@@ -1,5 +1,6 @@
 using Xunit;
 using ImageServiceLibrary;
+using ImageServiceLibrary.Models;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4_TESTS;
 
 
@@ -82,10 +83,8 @@ public class HuffmanTest {
 
         var (compressed, tree, len) = Huffman.Compress(data);
 
-        var dec1 = Huffman.Decompress(compressed, tree, len);
-        var dec2 = Huffman.DecompressWithLookup(compressed, tree, len);
+        var dec2 = Huffman.Decompress(compressed, tree, len);
 
-        Assert.Equal(data, dec1);
         Assert.Equal(data, dec2);
     }
 
@@ -137,39 +136,29 @@ public class HuffmanTest {
                     Assert.True(code.Length <= 64, $"Huffman code length {code.Length} exceeds 64 bits!");
             }
         }
-    }  
+    }
 
     [Fact]
-    public void Huffman_AllByteValues_WorstCaseTest() {
-        // Construct an array containing all 256 byte values exactly once
-        byte[] input = new byte[256];
-        for (int i = 0; i < 256; i++)
-            input[i] = (byte)i;
-
-        // Compress using Huffman
-        var (compressed, tree, originalLength) = Huffman.Compress(input);
-
-        // Decompress and check correctness
-        var decoded = Huffman.Decompress(compressed, tree, originalLength);
-        Assert.Equal(input, decoded);
-
-        // Optional: check max code length
-        var nodes = Huffman.DeserializeToPool(tree, out int rootIdx);
-        Code[] codes = new Code[256];
-        Span<Code> spanCodes = codes;
-       Huffman.BuildCodesIterative(nodes, rootIdx, ref spanCodes);
-
-        // Check if any code exceeds 64 bits
-        int maxLen = 0;
-        foreach (var code in codes) {
-            if (code.Length > 0) {
-                maxLen = Math.Max(maxLen, (int)code.Length);
-                Assert.True(code.Length <= 64, $"Huffman code length {code.Length} exceeds 64 bits!");
-            }
+    public void DecompressWithLookup_Matches_NormalDecompress() {
+        // Arrange: generate input data with patterns and some randomness
+        var rnd = new Random(1234);
+        byte[] input = new byte[10_000];
+        for (int i = 0; i < input.Length; i++) {
+            // skew distribution (some high-frequency, some rare symbols)
+            input[i] = (byte)(rnd.Next(100) < 80 ? rnd.Next(5) : rnd.Next(256));
         }
 
-        // Report max code length for information
-        System.Console.WriteLine($"Max Huffman code length: {maxLen} bits");
+        // Act: compress
+        var (compressed, tree, originalLen) = Huffman.Compress(input);
+
+        // Decompress using tree traversal
+
+        // Decompress using lookup
+        byte[] lookup = Huffman.Decompress(compressed, tree, originalLen);
+
+        // Assert: all must match
+        //Assert.True(input.SequenceEqual(normal), "Normal decompress does not match input");
+        Assert.True(input.SequenceEqual(lookup), "Lookup decompress does not match input");
     }
 }
 

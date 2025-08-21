@@ -132,9 +132,9 @@ public unsafe class CustomImageFormat : ICustomImageFormat {
         var vPlane = ReadPlane();
 
         // Decompress in parallel
-        var yTask = Task.Run(() => Huffman.DecompressWithLookup(yPlane.CompressedData, yPlane.TreeData, yPlane.OriginalLength));
-        var uTask = Task.Run(() => Huffman.DecompressWithLookup(uPlane.CompressedData, uPlane.TreeData, uPlane.OriginalLength));
-        var vTask = Task.Run(() => Huffman.DecompressWithLookup(vPlane.CompressedData, vPlane.TreeData, vPlane.OriginalLength));
+        var yTask = Task.Run(() => Huffman.Decompress(yPlane.CompressedData, yPlane.TreeData, yPlane.OriginalLength));
+        var uTask = Task.Run(() => Huffman.Decompress(uPlane.CompressedData, uPlane.TreeData, uPlane.OriginalLength));
+        var vTask = Task.Run(() => Huffman.Decompress(vPlane.CompressedData, vPlane.TreeData, vPlane.OriginalLength));
         Task.WaitAll(yTask, uTask, vTask);
 
         Y = yTask.Result;

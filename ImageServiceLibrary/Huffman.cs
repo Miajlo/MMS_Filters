@@ -1,13 +1,8 @@
 ﻿using ImageServiceLibrary.Models;
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
-using System.IO;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Xml.Linq;
 
 namespace ImageServiceLibrary;
 
@@ -15,19 +10,18 @@ public static unsafe class Huffman {
 
     public static int MaxCodeLength = 39;
 
+    // Compress with canonical Huffman codes
     public static (byte[] CompressedData, byte[] TreeData, int OriginalLength) Compress(byte[] input) {
         if (input == null || input.Length == 0)
             return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
 
         // Build frequency table
         Span<int> freq = stackalloc int[256];
-        for (int i = 0; i < input.Length; ++i)
-            freq[input[i]]++;
+        for (int i = 0; i < input.Length; ++i) freq[input[i]]++;
 
         // Build leaves
         var nodes = new List<HuffmanNode>(256);
         var pq = new PriorityQueue<int, int>();
-
         for (int s = 0; s < 256; ++s) {
             int f = freq[s];
             if (f > 0) {
@@ -41,83 +35,85 @@ public static unsafe class Huffman {
 
         // Build internal nodes
         while (pq.Count > 1) {
-            int leftIdx = pq.Dequeue();
-            int rightIdx = pq.Dequeue();
-
-            var parent = new HuffmanNode {
-                Left = leftIdx,
-                Right = rightIdx,
-                Frequency = nodes[leftIdx].Frequency + nodes[rightIdx].Frequency,
+            int left = pq.Dequeue();
+            int right = pq.Dequeue();
+            nodes.Add(new HuffmanNode {
+                Left = left,
+                Right = right,
+                Frequency = nodes[left].Frequency + nodes[right].Frequency,
                 IsLeaf = false
-            };
-
-            nodes.Add(parent);
-            pq.Enqueue(nodes.Count - 1, parent.Frequency);
+            });
+            pq.Enqueue(nodes.Count - 1, nodes[^1].Frequency);
         }
 
         int rootIdx = pq.Dequeue();
 
-        // Build code table
+        // Build raw codes
         Span<Code> codes = stackalloc Code[256];
-
-        if (nodes[rootIdx].IsLeaf) {
+        if (nodes[rootIdx].IsLeaf)
             codes[nodes[rootIdx].Value] = new Code(0, 1);
-        }
-        else {
+        else
             BuildCodesIterative(nodes, rootIdx, ref codes);
-        }
 
-        // Encode
+        // Limit lengths and canonicalize
+        LimitAndCanonicalize(ref codes);
+
+        // Encode input
         int inputLength = input.Length;
-        uint bitCount = 0;
         ulong bitBuffer = 0;
+        uint bitCount = 0;
         var output = new List<byte>((inputLength * 3) / 2);
 
         for (int i = 0; i < inputLength; ++i) {
-            ref var code = ref codes[input[i]];
-            ulong bits = code.Bits;
-            uint len = code.Length;
+            ref var c = ref codes[input[i]];
+            bitBuffer = (bitBuffer << (int)c.Length) | c.Bits;
+            bitCount += c.Length;
 
-            // Pack into buffer (MSB-first)
-            bitBuffer = (bitBuffer << (int)len) | bits;
-            bitCount += len;
-
-            // Flush whole bytes
             while (bitCount >= 8) {
                 int shift = (int)(bitCount - 8);
-                byte b = (byte)(bitBuffer >> shift);
-                output.Add(b);
-
+                output.Add((byte)(bitBuffer >> shift));
                 bitCount -= 8;
-                // keep only the remaining low bits
                 bitBuffer &= (1UL << shift) - 1;
             }
         }
 
-        // Flush leftovers
-        if (bitCount > 0) {
-            byte b = (byte)(bitBuffer << (int)(8 - bitCount));
-            output.Add(b);
-        }
+        if (bitCount > 0)
+            output.Add((byte)(bitBuffer << (int)(8 - bitCount)));
 
-        var compressed = output.ToArray();
-        var treeBytesList = SerializeTree(nodes, rootIdx);
+        // Serialize canonical tree (matches emitted codes)
+        var treeData = SerializeTreeFromCodes(codes);
 
-        return (compressed, treeBytesList.ToArray(), input.Length);
+        return (output.ToArray(), treeData.ToArray(), inputLength);
     }
 
-    // Build codes using DFS stack
-    private static void FixTooLongCodes(ref Span<Code> codes) {
+    private static void LimitAndCanonicalize(ref Span<Code> codes) {
+        Span<int> lengthCounts = stackalloc int[MaxCodeLength + 1];
+
         for (int i = 0; i < codes.Length; i++) {
-            ref var c = ref codes[i]; // avoids bounds-check on every access
-            if (c.Length > (uint)MaxCodeLength) {
-                c.Length = (uint)MaxCodeLength;
-                c.Bits &= (1UL << MaxCodeLength) - 1;
+            ref var c = ref codes[i];
+            if (c.Length > 0) {
+                if (c.Length > MaxCodeLength) c.Length = (uint)MaxCodeLength;
+                lengthCounts[(int)c.Length]++;
+            }
+        }
+
+        Span<ulong> nextCode = stackalloc ulong[MaxCodeLength + 1];
+        ulong code = 0;
+        for (int bits = 1; bits <= MaxCodeLength; bits++) {
+            code = (code + (ulong)lengthCounts[bits - 1]) << 1;
+            nextCode[bits] = code;
+        }
+
+        for (int i = 0; i < codes.Length; i++) {
+            ref var c = ref codes[i];
+            if (c.Length > 0) {
+                int len = (int)c.Length;
+                c.Bits = nextCode[len];
+                nextCode[len]++;
             }
         }
     }
 
-    // Iterative code builder using node indices and a small StackItem struct
     public static void BuildCodesIterative(List<HuffmanNode> nodes, int rootIdx, ref Span<Code> codes) {
         var stack = new Stack<StackItem>(32);
         stack.Push(new StackItem(rootIdx, 0, 0));
@@ -126,28 +122,60 @@ public static unsafe class Huffman {
         while (stack.Count > 0) {
             var item = stack.Pop();
             ref var node = ref span[item.NodeIndex];
-
             if (node.IsLeaf) {
-                // For safety, if a leaf ended up with length 0 (single symbol), give length 1
-                uint length = item.Length == 0 ? 1 : item.Length;
-                codes[node.Value] = new Code(item.Bits, length);
+                uint len = item.Length == 0 ? 1u : item.Length;
+                codes[node.Value] = new Code(item.Bits, len);
                 continue;
             }
-
-            uint nextLength = item.Length + 1;
-            // push right then left so left is processed first when popped
-            if (node.Right != -1) stack.Push(new StackItem(node.Right, (item.Bits << 1) | 1, nextLength));
-            if (node.Left != -1) stack.Push(new StackItem(node.Left, (item.Bits << 1), nextLength));
+            uint nextLen = item.Length + 1;
+            if (node.Right != -1) stack.Push(new StackItem(node.Right, (item.Bits << 1) | 1, nextLen));
+            if (node.Left != -1) stack.Push(new StackItem(node.Left, item.Bits << 1, nextLen));
         }
     }
 
-    // Serialize tree using index-based stack (preorder: 1,symbol for leaf; 0 for internal)
+    private static List<byte> SerializeTreeFromCodes(Span<Code> codes) {
+        var (nodes, rootIdx) = BuildTreeFromCodes(codes);
+        return SerializeTree(nodes, rootIdx);
+    }
+
+    private static (List<HuffmanNode> nodes, int rootIdx) BuildTreeFromCodes(Span<Code> codes) {
+        var nodes = new List<HuffmanNode> { new HuffmanNode { Left = -1, Right = -1, IsLeaf = false } };
+        int rootIdx = 0;
+
+        for (int sym = 0; sym < codes.Length; sym++) {
+            uint L = codes[sym].Length;
+            if (L == 0) continue;
+            ulong val = codes[sym].Bits;
+            int cur = rootIdx;
+
+            for (int b = (int)L - 1; b >= 0; b--) {
+                int bit = (int)((val >> b) & 1UL);
+                var span = CollectionsMarshal.AsSpan(nodes);
+                ref var n = ref span[cur];
+                int next = (bit == 0 ? n.Left : n.Right);
+                if (next == -1) {
+                    next = nodes.Count;
+                    if (bit == 0) n.Left = next; else n.Right = next;
+                    nodes.Add(new HuffmanNode { Left = -1, Right = -1, IsLeaf = false });
+                }
+                cur = next;
+            }
+
+            var span2 = CollectionsMarshal.AsSpan(nodes);
+            ref var leaf = ref span2[cur];
+            leaf.IsLeaf = true;
+            leaf.Value = (byte)sym;
+        }
+
+        return (nodes, rootIdx);
+    }
+
     public static List<byte> SerializeTree(List<HuffmanNode> nodes, int rootIdx) {
         var outBytes = new List<byte>(nodes.Count * 2);
-        var st = new Stack<int>(32);
+        var st = new Stack<int>();
         st.Push(rootIdx);
-
         var span = CollectionsMarshal.AsSpan(nodes);
+
         while (st.Count > 0) {
             int idx = st.Pop();
             ref var n = ref span[idx];
@@ -158,7 +186,6 @@ public static unsafe class Huffman {
             }
             else {
                 outBytes.Add(0);
-                // push right first so left is serialized first (pre-order)
                 if (n.Right != -1) st.Push(n.Right);
                 if (n.Left != -1) st.Push(n.Left);
             }
@@ -167,11 +194,6 @@ public static unsafe class Huffman {
         return outBytes;
     }
 
-
-
-    // Helpers used by both decompressors
-    // Deserializes preorder-format treeData (1, symbol) for leaves and 0 for internal nodes
-    // into a pool (List<Node>) where children are indices and returns root index via out.
     public static List<HuffmanNode> DeserializeToPool(byte[] treeData, out int rootIdx) {
         if (treeData == null) throw new ArgumentNullException(nameof(treeData));
         var nodes = new List<HuffmanNode>(treeData.Length);
@@ -182,11 +204,9 @@ public static unsafe class Huffman {
         while (i < treeData.Length) {
             int idx = nodes.Count;
             byte marker = treeData[i++];
-
             if (marker == 1) {
                 if (i >= treeData.Length) throw new ArgumentException("Invalid tree data");
                 byte value = treeData[i++];
-                // Note: adapt this if your Node struct stores Value as nullable
                 nodes.Add(new HuffmanNode { Value = value, Left = -1, Right = -1, IsLeaf = true });
             }
             else {
@@ -194,18 +214,12 @@ public static unsafe class Huffman {
             }
 
             if (rootIdx == -1) rootIdx = idx;
-
-            var nodesSpan = CollectionsMarshal.AsSpan(nodes);
+            var span = CollectionsMarshal.AsSpan(nodes);
 
             if (stack.Count > 0) {
                 int parent = stack.Peek();
-                ref var p = ref nodesSpan[parent];
-                if (p.Left == -1)
-                    p.Left = idx;
-                else {
-                    p.Right = idx;
-                    stack.Pop();
-                }
+                ref var p = ref span[parent];
+                if (p.Left == -1) p.Left = idx; else { p.Right = idx; stack.Pop(); }
             }
 
             if (!nodes[idx].IsLeaf) stack.Push(idx);
@@ -214,162 +228,75 @@ public static unsafe class Huffman {
         return nodes;
     }
 
-    // Simple bit-buffer refill helper used below (loads bytes into MSB-aligned buffer)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    static void RefillBuffer(byte[] compressed, ref int readPos, ref ulong bitBuffer, ref int bitCount) {
-        // Fill while we have room (keep highest bit of the next byte aligned at buffer MSB)
+    private static void RefillBuffer(byte[] compressed, ref int readPos, ref ulong bitBuffer, ref int bitCount) {
         while (bitCount <= 56 && readPos < compressed.Length) {
             bitBuffer |= (ulong)compressed[readPos++] << (56 - bitCount);
             bitCount += 8;
         }
     }
 
-    // --------- Decompress (simple, robust, pool-based) ------------
+    // Fast lookup-based decompression
     public static byte[] Decompress(byte[] compressed, byte[] treeData, int originalLength) {
         if (originalLength == 0) return Array.Empty<byte>();
         if (treeData == null) throw new ArgumentNullException(nameof(treeData));
         if (compressed == null) compressed = Array.Empty<byte>();
 
-        // Rebuild pool and root index
         var nodes = DeserializeToPool(treeData, out int rootIdx);
 
-        // Single-symbol tree: emit symbol repeatedly (works even if compressed is empty).
         if (nodes[rootIdx].IsLeaf) {
-            var singleOut = new byte[originalLength];
+            var output = new byte[originalLength];
             byte v = nodes[rootIdx].Value;
-            for (int j = 0; j < originalLength; ++j) singleOut[j] = v;
-            return singleOut;
+            for (int j = 0; j < originalLength; j++) output[j] = v;
+            return output;
         }
 
-        var output = new byte[originalLength];
-        int outIndex = 0;
-
-        int readPos = 0;
-        ulong bitBuffer = 0UL;
-        int bitCount = 0;
-
-        // initial fill
-        RefillBuffer(compressed, ref readPos, ref bitBuffer, ref bitCount);
-
-        // decode loop: for each output symbol, walk the tree until a leaf is reached
-        while (outIndex < originalLength) {
-            int nodeIdx = rootIdx;
-
-            // traverse until leaf
-            while (!nodes[nodeIdx].IsLeaf) {
-                int bit;
-                if (bitCount > 0) {
-                    // take MSB
-                    bit = (int)((bitBuffer >> 63) & 1UL);
-                    bitBuffer <<= 1;
-                    bitCount--;
-                }
-                else {
-                    // no bits available: treat as zeros (padding)
-                    bit = 0;
-                }
-
-                nodeIdx = (bit == 0) ? nodes[nodeIdx].Left : nodes[nodeIdx].Right;
-
-                // If we still have compressed bytes, ensure buffer stays filled for performance
-                if (bitCount < 32 && readPos < compressed.Length) RefillBuffer(compressed, ref readPos, ref bitBuffer, ref bitCount);
-            }
-
-            // leaf reached
-            output[outIndex++] = nodes[nodeIdx].Value;
-        }
-
-        return output;
-    }
-
-    // --------- DecompressWithLookup (fast) ------------
-    public static byte[] DecompressWithLookup(byte[] compressed, byte[] treeData, int originalLength) {
-        if (originalLength == 0) return Array.Empty<byte>();
-        if (treeData == null) throw new ArgumentNullException(nameof(treeData));
-        if (compressed == null) compressed = Array.Empty<byte>();
-
-        // Rebuild pool and root index
-        var nodes = DeserializeToPool(treeData, out int rootIdx);
-
-        // Single-symbol tree: emit symbol repeatedly (works even if compressed is empty).
-        if (nodes[rootIdx].IsLeaf) {
-            var singleOut = new byte[originalLength];
-            byte v = nodes[rootIdx].Value;
-            for (int j = 0; j < originalLength; ++j) singleOut[j] = v;
-            return singleOut;
-        }
-
-        // Configure lookup table size (tune LOOKUP_BITS for memory/speed tradeoff)
         const int LOOKUP_BITS = 12;
         int LOOKUP_SIZE = 1 << LOOKUP_BITS;
-        var lookup = new (byte symbol, byte length)[/*size*/ 1 << LOOKUP_BITS];
+        var lookup = new (byte symbol, byte length)[LOOKUP_SIZE];
 
-        // Build lookup table by walking the pool tree for every prefix
-        // If a prefix maps to a leaf within <= LOOKUP_BITS bits, fill it with (symbol,length).
         for (int prefix = 0; prefix < LOOKUP_SIZE; ++prefix) {
             int nodeIdx = rootIdx;
             bool matched = false;
-            for (int bitPos = 0; bitPos < LOOKUP_BITS; ++bitPos) {
-                int bit = (prefix >> (LOOKUP_BITS - 1 - bitPos)) & 1;
-                nodeIdx = (bit == 0) ? nodes[nodeIdx].Left : nodes[nodeIdx].Right;
-                if (nodeIdx < 0) { nodeIdx = rootIdx; break; } // defensive
-                if (nodes[nodeIdx].IsLeaf) {
-                    lookup[prefix] = (nodes[nodeIdx].Value, (byte)(bitPos + 1));
-                    matched = true;
-                    break;
-                }
+            for (int b = 0; b < LOOKUP_BITS; ++b) {
+                int bit = (prefix >> (LOOKUP_BITS - 1 - b)) & 1;
+                nodeIdx = (bit == 0 ? nodes[nodeIdx].Left : nodes[nodeIdx].Right);
+                if (nodeIdx < 0) { nodeIdx = rootIdx; break; }
+                if (nodes[nodeIdx].IsLeaf) { lookup[prefix] = (nodes[nodeIdx].Value, (byte)(b + 1)); matched = true; break; }
             }
-            if (!matched) lookup[prefix] = (0, 0); // length==0 means "no direct short mapping"
+            if (!matched) lookup[prefix] = (0, 0);
         }
 
-        var output = new byte[originalLength];
-        int outIndex = 0;
+        var outBuf2 = new byte[originalLength];
+        int outIdx2 = 0, readPos2 = 0;
+        ulong bitBuffer2 = 0;
+        int bitCount2 = 0;
 
-        int readPos = 0;
-        ulong bitBuffer = 0UL;
-        int bitCount = 0;
+        RefillBuffer(compressed, ref readPos2, ref bitBuffer2, ref bitCount2);
 
-        // initial fill
-        RefillBuffer(compressed, ref readPos, ref bitBuffer, ref bitCount);
-
-        while (outIndex < originalLength) {
-            if (bitCount >= LOOKUP_BITS) {
-                int idx = (int)(bitBuffer >> (64 - LOOKUP_BITS));
+        while (outIdx2 < originalLength) {
+            if (bitCount2 >= LOOKUP_BITS) {
+                int idx = (int)(bitBuffer2 >> (64 - LOOKUP_BITS));
                 var entry = lookup[idx];
-                if (entry.length > 0 && entry.length <= bitCount) {
-                    output[outIndex++] = entry.symbol;
-                    // consume entry.length bits
-                    bitBuffer <<= entry.length;
-                    bitCount -= entry.length;
-                    if (bitCount < LOOKUP_BITS && readPos < compressed.Length) RefillBuffer(compressed, ref readPos, ref bitBuffer, ref bitCount);
+                if (entry.length > 0 && entry.length <= bitCount2) {
+                    outBuf2[outIdx2++] = entry.symbol;
+                    bitBuffer2 <<= entry.length;
+                    bitCount2 -= entry.length;
+                    if (bitCount2 < LOOKUP_BITS && readPos2 < compressed.Length) RefillBuffer(compressed, ref readPos2, ref bitBuffer2, ref bitCount2);
                     continue;
                 }
             }
 
-            // fallback to bit-by-bit tree traversal
             int nodeIdx = rootIdx;
             while (!nodes[nodeIdx].IsLeaf) {
-                int bit;
-                if (bitCount > 0) {
-                    bit = (int)((bitBuffer >> 63) & 1UL);
-                    bitBuffer <<= 1;
-                    bitCount--;
-                }
-                else {
-                    // treat exhausted bytes as zeros (padding)
-                    bit = 0;
-                }
-
-                nodeIdx = (bit == 0) ? nodes[nodeIdx].Left : nodes[nodeIdx].Right;
-
-                if (bitCount < LOOKUP_BITS && readPos < compressed.Length) RefillBuffer(compressed, ref readPos, ref bitBuffer, ref bitCount);
+                int bit = bitCount2 > 0 ? (int)((bitBuffer2 >> 63) & 1UL) : 0;
+                if (bitCount2 > 0) { bitBuffer2 <<= 1; bitCount2--; }
+                nodeIdx = (bit == 0 ? nodes[nodeIdx].Left : nodes[nodeIdx].Right);
+                if (bitCount2 < 32 && readPos2 < compressed.Length) RefillBuffer(compressed, ref readPos2, ref bitBuffer2, ref bitCount2);
             }
-
-            output[outIndex++] = nodes[nodeIdx].Value;
+            outBuf2[outIdx2++] = nodes[nodeIdx].Value;
         }
 
-        return output;
+        return outBuf2;
     }
-
-
 }
