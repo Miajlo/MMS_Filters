@@ -29,6 +29,9 @@
             btnKuwahara = new Button();
             btnUndo = new Button();
             btnRedo = new Button();
+            btnSave = new Button();
+            btnSaveAs = new Button();
+            btnOpenFile = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -47,7 +50,7 @@
             // 
             // btnSharpen
             // 
-            btnSharpen.Location = new Point(191, 41);
+            btnSharpen.Location = new Point(389, 16);
             btnSharpen.Name = "btnSharpen";
             btnSharpen.Size = new Size(94, 29);
             btnSharpen.TabIndex = 1;
@@ -57,7 +60,7 @@
             // 
             // btnPixelate
             // 
-            btnPixelate.Location = new Point(91, 41);
+            btnPixelate.Location = new Point(277, 16);
             btnPixelate.Name = "btnPixelate";
             btnPixelate.Size = new Size(94, 29);
             btnPixelate.TabIndex = 2;
@@ -67,7 +70,7 @@
             // 
             // btnKuwahara
             // 
-            btnKuwahara.Location = new Point(344, 41);
+            btnKuwahara.Location = new Point(511, 16);
             btnKuwahara.Name = "btnKuwahara";
             btnKuwahara.Size = new Size(94, 29);
             btnKuwahara.TabIndex = 3;
@@ -77,8 +80,9 @@
             // 
             // btnUndo
             // 
+            btnUndo.BackgroundImageLayout = ImageLayout.Stretch;
             btnUndo.Image = Properties.Resources.undoIcon;
-            btnUndo.Location = new Point(12, 12);
+            btnUndo.Location = new Point(168, 12);
             btnUndo.Name = "btnUndo";
             btnUndo.Size = new Size(34, 33);
             btnUndo.TabIndex = 4;
@@ -87,19 +91,56 @@
             // 
             // btnRedo
             // 
-            btnRedo.Location = new Point(605, 41);
+            btnRedo.BackgroundImageLayout = ImageLayout.Stretch;
+            btnRedo.Image = Properties.Resources.redoIcon;
+            btnRedo.Location = new Point(208, 12);
             btnRedo.Name = "btnRedo";
-            btnRedo.Size = new Size(94, 29);
+            btnRedo.Size = new Size(39, 33);
             btnRedo.TabIndex = 5;
-            btnRedo.Text = "Redo";
             btnRedo.UseVisualStyleBackColor = true;
             btnRedo.Click += btnRedo_Click;
+            // 
+            // btnSave
+            // 
+            btnSave.BackgroundImageLayout = ImageLayout.Stretch;
+            btnSave.Image = Properties.Resources.saveIcon;
+            btnSave.Location = new Point(12, 12);
+            btnSave.Name = "btnSave";
+            btnSave.Size = new Size(39, 33);
+            btnSave.TabIndex = 6;
+            btnSave.UseVisualStyleBackColor = true;
+            btnSave.Click += btnSave_Click;
+            // 
+            // btnSaveAs
+            // 
+            btnSaveAs.BackgroundImageLayout = ImageLayout.Stretch;
+            btnSaveAs.Image = Properties.Resources.saveAsIcon;
+            btnSaveAs.Location = new Point(57, 12);
+            btnSaveAs.Name = "btnSaveAs";
+            btnSaveAs.Size = new Size(39, 33);
+            btnSaveAs.TabIndex = 7;
+            btnSaveAs.UseVisualStyleBackColor = true;
+            btnSaveAs.Click += btnSaveAs_Click;
+            // 
+            // btnOpenFile
+            // 
+            btnOpenFile.BackgroundImageLayout = ImageLayout.Stretch;
+            btnOpenFile.Image = Properties.Resources.openFileIcon;
+            btnOpenFile.Location = new Point(102, 12);
+            btnOpenFile.Name = "btnOpenFile";
+            btnOpenFile.Size = new Size(39, 33);
+            btnOpenFile.TabIndex = 8;
+            btnOpenFile.UseVisualStyleBackColor = true;
+            btnOpenFile.Click += btnOpenFile_Click;
             // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(btnOpenFile);
+            Controls.Add(btnSaveAs);
+            Controls.Add(btnSave);
             Controls.Add(btnRedo);
             Controls.Add(btnUndo);
             Controls.Add(btnKuwahara);
@@ -120,5 +161,8 @@
         private Button btnKuwahara;
         private Button btnUndo;
         private Button btnRedo;
+        private Button btnSave;
+        private Button btnSaveAs;
+        private Button btnOpenFile;
     }
 }

@@ -38,17 +38,17 @@ public partial class Form1 : Form {
 
         if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)
             RemoveImage();
-        
+
         else if (e.Button == MouseButtons.Left) {
             LoadImageInteractive();
-            
+
         }
     }
 
     private void RemoveImage() {
         if (stateManager != null)
             stateManager.Dispose(); // disposes the bitmap but keeps the manager
-        
+
 
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = null;
@@ -67,12 +67,8 @@ public partial class Form1 : Form {
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
 
-            if (result == DialogResult.Yes) {
-                using SaveFileDialog sfd = new();
-                if (sfd.ShowDialog() == DialogResult.OK) {
-                    stateManager.SaveAsCurrentImage(sfd.FileName);
-                }
-            }
+            if (result == DialogResult.Yes)
+                SaveCurrentImageAs();
         }
 
         using OpenFileDialog ofd = new();
@@ -86,7 +82,7 @@ public partial class Form1 : Form {
             return;
         }
 
-        try {            
+        try {
             if (stateManager.ImageLoaded)
                 stateManager.Dispose();
             stateManager.LoadImage(filePath);
@@ -116,7 +112,7 @@ public partial class Form1 : Form {
 
 
         sw.Stop();
-        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
+        //MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");        
 
         // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
@@ -184,10 +180,16 @@ public partial class Form1 : Form {
     }
 
     private void Form1_KeyDown(object sender, KeyEventArgs e) {
+        if (e.Control && e.Shift && e.KeyCode == Keys.S) {
+            SaveCurrentImageAs(); // Ctrl+Shift+S
+            return; // exit so it doesn’t trigger the next switch
+        }
+
+        // Then handle other Ctrl shortcuts
         if (e.Control) {
             switch (e.KeyCode) {
                 case Keys.S:
-                    SaveImageInteractive();
+                    SaveImageInteractive(); // Ctrl+S
                     break;
                 case Keys.O:
                     LoadImageInteractive();
@@ -195,15 +197,7 @@ public partial class Form1 : Form {
                 case Keys.R:
                     RemoveImage();
                     break;
-                //case Keys.P: // Example: Pixelate
-                //    ApplyPixelate();
-                //    break;
-                //case Keys.K: // Example: Kuwahara
-                //    ApplyKuwahara();
-                //    break;
-                //case Keys.H: // Example: Sharpen
-                //    ApplySharpen();
-                //    break;
+                    // Add more Ctrl-only shortcuts here
             }
         }
     }
@@ -215,9 +209,28 @@ public partial class Form1 : Form {
         try {
             stateManager.SaveCurrentImage();
         }
-        catch(Exception ex) {
+        catch (Exception ex) {
             MessageBox.Show(ex.Message);
         }
+    }
+
+    private void btnSave_Click(object sender, EventArgs e) {
+        SaveImageInteractive();
+    }
+
+    private void SaveCurrentImageAs() {
+        using SaveFileDialog sfd = new();
+        if (sfd.ShowDialog() == DialogResult.OK) {
+            stateManager.SaveAsCurrentImage(sfd.FileName);
+        }
+    }
+
+    private void btnSaveAs_Click(object sender, EventArgs e) {
+        SaveCurrentImageAs();
+    }
+
+    private void btnOpenFile_Click(object sender, EventArgs e) {
+        LoadImageInteractive();
     }
 }
 

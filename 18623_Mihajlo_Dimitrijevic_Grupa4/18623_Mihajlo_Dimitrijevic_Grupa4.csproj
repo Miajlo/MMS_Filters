@@ -9,11 +9,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 	  <StripSymbols>true</StripSymbols>
-	  <!-- Remove debug info -->
-	  <InvariantGlobalization>true</InvariantGlobalization>
-	  <!-- Smaller binary -->
+	  <InvariantGlobalization>false</InvariantGlobalization>
 	  <TieredCompilation>false</TieredCompilation>
-	  <InvariantGlobalization>true</InvariantGlobalization>
 	  
   </PropertyGroup>
 
