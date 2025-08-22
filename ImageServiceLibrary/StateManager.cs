@@ -2,6 +2,7 @@
 using ImageServiceLibrary.Interfaces;
 using ImageServiceLibrary.Operations;
 using ImageServiceLibrary.Utils;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Drawing.Imaging;
 namespace ImageServiceLibrary;
@@ -13,7 +14,7 @@ public class StateManager : IDisposable {
     private int CurrentPixelSize { get; set; }
     public string? ImagePath { get; private set; }
     public bool Dirty { get; private set; }
-
+    public bool ImageLoaded { get; private set; }
     public bool CanUndo => _undoStack.Count > 1;
     public bool CanRedo => _redoStack.Count > 0;
 
@@ -27,38 +28,65 @@ public class StateManager : IDisposable {
         Dirty = true;
     }
 
-    public StateManager(Bitmap initialImage, string imagePath) {
-
-        CurrentImage = initialImage ?? throw new ArgumentNullException(nameof(initialImage));
-        _undoStack.Push(new NoOperation(CurrentImage));
-        ImagePath = imagePath;
-        Dirty = false;
+    public StateManager() {
+        ImagePath = string.Empty;
+        CurrentImage = null!;
         CurrentPixelSize = 2;
+        Dirty = false;
+        ImageLoaded = false; 
         StateChanged += UndoRedoManager_StateChanged;
     }
 
+    public StateManager(string imagePath) : this() {
+        LoadImage(imagePath);                
+    }
 
-    public void LoadImage(string filePath) {
-        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+    [MemberNotNull(nameof(CurrentImage)), MemberNotNull(nameof(ImagePath))]
+    public void LoadImage(string imagePath) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
 
-        var imageExtension = Path.GetExtension(filePath);
+        var imageExtension = Path.GetExtension(imagePath);
 
         var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
 
         if (builtinExtensions.Contains(imageExtension)) {
-            CurrentImage = new Bitmap(filePath);
+            CurrentImage = new Bitmap(imagePath);
+            ImageLoaded = true;
         }
         else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
-            format.Load(filePath);
+            format.Load(imagePath);
             CurrentImage = format.ToBitmap();
+            ImageLoaded = true;
         }
         else
             throw new InvalidOperationException("Invalid image format detected");
-
+        ImagePath = imagePath;
+        _undoStack.Push(new NoOperation(CurrentImage));
     }
 
+    public void SaveCurrentImage() {
+        if (string.IsNullOrEmpty(ImagePath))
+            throw new ArgumentException("File path cannot be null or empty.", nameof(ImagePath));
 
-    public void SaveCurrentImage(string filePath) {
+        if (CurrentImage == null)
+            throw new InvalidOperationException("There is no current image to save.");
+
+        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
+
+        var imageExtension = Path.GetExtension(ImagePath);
+
+        if (builtinExtensions.Contains(imageExtension))
+            CurrentImage.Save(ImagePath, imageExtension.ToImageFormat());
+        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+            format.FromBitmap(CurrentImage);
+            format.Save(ImagePath);
+        }
+        else
+            throw new InvalidOperationException("Invalid image format detected");
+        Dirty = false;
+    }
+
+    public void SaveAsCurrentImage(string filePath) {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
         
@@ -200,6 +228,8 @@ public class StateManager : IDisposable {
         CurrentImage.Dispose();
         ClearStack(_undoStack);
         ClearStack(_redoStack);
+        ImageLoaded = false;
+        Dirty = false;
     }
     #endregion
 }

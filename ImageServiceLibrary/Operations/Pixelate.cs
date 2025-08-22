@@ -25,17 +25,18 @@ public class Pixelate : NonLinearOperation {
         var srcData = source.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, source.PixelFormat);
         var dstData = pixelated.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, pixelated.PixelFormat);
 
-        int bytesPerPixel = Image.GetPixelFormatSize(source.PixelFormat) / 8;
-        int height = source.Height;
+        int bpp = Image.GetPixelFormatSize(source.PixelFormat) / 8;
         int width = source.Width;
+        int height = source.Height;
+
         unsafe {
-            byte* srcPtr = (byte*)srcData.Scan0;
-            byte* dstPtr = (byte*)dstData.Scan0;
+            byte* srcBase = (byte*)srcData.Scan0;
+            byte* dstBase = (byte*)dstData.Scan0;
 
             int srcStride = srcData.Stride;
             int dstStride = dstData.Stride;
 
-            Parallel.For(0, height / PixelSize + 1, blockY => {
+            Parallel.For(0, (height + PixelSize - 1) / PixelSize, blockY => {
                 int y = blockY * PixelSize;
                 if (y >= height) return;
 
@@ -47,40 +48,46 @@ public class Pixelate : NonLinearOperation {
                     long sumB = 0, sumG = 0, sumR = 0, sumA = 0;
                     int count = blockWidth * blockHeight;
 
-                    // Sum pixels in block
+                    bool hasAlpha = bpp == 4;
+                    var tmpx = x * bpp;
+                    // sum
                     for (int by = 0; by < blockHeight; by++) {
-                        byte* row = srcPtr + (y + by) * srcStride + x * bytesPerPixel;
+                        byte* srcRow = srcBase + (y + by) * srcStride + tmpx;
+                        int tmp = 0;
                         for (int bx = 0; bx < blockWidth; bx++) {
-                            sumB += row[bx * bytesPerPixel + 0];
-                            sumG += row[bx * bytesPerPixel + 1];
-                            sumR += row[bx * bytesPerPixel + 2];
-                            if (bytesPerPixel == 4)
-                                sumA += row[bx * bytesPerPixel + 3];
+                            
+                            sumB += srcRow[tmp];
+                            sumG += srcRow[tmp + 1];
+                            sumR += srcRow[tmp + 2];
+                            if (hasAlpha) sumA += srcRow[tmp + 3];
+                            tmp += bpp;
                         }
                     }
 
                     byte avgB = (byte)(sumB / count);
                     byte avgG = (byte)(sumG / count);
                     byte avgR = (byte)(sumR / count);
-                    byte avgA = bytesPerPixel == 4 ? (byte)(sumA / count) : (byte)255;
+                    byte avgA = hasAlpha ? (byte)(sumA / count) : (byte)255;
 
-                    // Set pixels in destination block to average color
+                    // write
                     for (int by = 0; by < blockHeight; by++) {
-                        byte* row = dstPtr + (y + by) * dstStride + x * bytesPerPixel;
+                        byte* dstRow = dstBase + (y + by) * dstStride + tmpx;
                         for (int bx = 0; bx < blockWidth; bx++) {
-                            row[bx * bytesPerPixel + 0] = avgB;
-                            row[bx * bytesPerPixel + 1] = avgG;
-                            row[bx * bytesPerPixel + 2] = avgR;
-                            if (bytesPerPixel == 4)
-                                row[bx * bytesPerPixel + 3] = avgA;
+                            byte* dstPixel = dstRow + bx * bpp;
+                            dstPixel[0] = avgB;
+                            dstPixel[1] = avgG;
+                            dstPixel[2] = avgR;
+                            if (hasAlpha) dstPixel[3] = avgA;
                         }
                     }
                 }
             });
         }
+
         source.UnlockBits(srcData);
         pixelated.UnlockBits(dstData);
 
         return pixelated;
     }
+
 }

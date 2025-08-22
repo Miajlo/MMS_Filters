@@ -10,7 +10,10 @@ public partial class Form1 : Form {
         InitializeComponent();
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
-
+        stateManager = new();
+        stateManager.StateChanged += UndoRedoManager_StateChanged;
+        KeyPreview = true; // Important to capture key events at the form level
+        KeyDown += Form1_KeyDown;
 
     }
 
@@ -33,43 +36,49 @@ public partial class Form1 : Form {
     private void pbxWorkArea_Click(object sender, MouseEventArgs e) {
         var pb = (PictureBox)sender;
 
-        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control) {
-            // Ctrl + LeftClick  remove image
-            pb.Image?.Dispose();
-            pb.Image = null;
-
-            stateManager.Dispose();
-            stateManager = null!;      // reset StateManager
-            btnUndo.Enabled = false;
-            btnRedo.Enabled = false;
-
-            pb.Invalidate();          // show placeholder text
-        }
+        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)
+            RemoveImage();
+        
         else if (e.Button == MouseButtons.Left) {
-            // Normal left-click  load image
-            if (stateManager?.Dirty == true) {
-                var result = MessageBox.Show(
-                    "Do you want to save changes to the file?",
-                    "Save File",
-                    MessageBoxButtons.YesNo,
-                    MessageBoxIcon.Question);
-
-                if (result == DialogResult.Yes) {
-                    using SaveFileDialog sfd = new();
-                    if (sfd.ShowDialog() == DialogResult.OK) {
-                        string filePath = sfd.FileName;
-                        stateManager.SaveCurrentImage(filePath);
-                    }
-                }
-            }
-
-            using OpenFileDialog ofd = new();
-            if (ofd.ShowDialog() == DialogResult.OK)
-                LoadImage(ofd.FileName);  // your existing method
+            LoadImageInteractive();
             
         }
     }
 
+    private void RemoveImage() {
+        if (stateManager != null)
+            stateManager.Dispose(); // disposes the bitmap but keeps the manager
+        
+
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = null;
+
+        btnUndo.Enabled = false;
+        btnRedo.Enabled = false;
+
+        pbxWorkArea.Invalidate(); // show placeholder text
+    }
+
+    private void LoadImageInteractive() {
+        if (stateManager?.Dirty == true) {
+            var result = MessageBox.Show(
+                "Do you want to save changes to the file?",
+                "Save File",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (result == DialogResult.Yes) {
+                using SaveFileDialog sfd = new();
+                if (sfd.ShowDialog() == DialogResult.OK) {
+                    stateManager.SaveAsCurrentImage(sfd.FileName);
+                }
+            }
+        }
+
+        using OpenFileDialog ofd = new();
+        if (ofd.ShowDialog() == DialogResult.OK)
+            LoadImage(ofd.FileName); // your existing load method
+    }
 
     private void LoadImage(string filePath) {
         if (!File.Exists(filePath)) {
@@ -77,19 +86,10 @@ public partial class Form1 : Form {
             return;
         }
 
-
-        try {
-            var img = new Bitmap(filePath);
-
-            if (stateManager == null) {
-                // First-time initialization of StateManager with image and path
-                stateManager = new StateManager(img, filePath);
-                stateManager.StateChanged += UndoRedoManager_StateChanged;
-            }
-            else {
-                // Reset current image & undo/redo inside StateManager
-                stateManager.SetCurrentImage(img, filePath);
-            }
+        try {            
+            if (stateManager.ImageLoaded)
+                stateManager.Dispose();
+            stateManager.LoadImage(filePath);
 
             // Update PictureBox with a clone of the current image
             pbxWorkArea.Image?.Dispose();
@@ -105,7 +105,7 @@ public partial class Form1 : Form {
     }
 
     private void btnSharpen_Click(object sender, EventArgs e) {
-        if (pbxWorkArea.Image == null)
+        if (!stateManager.ImageLoaded)
             return;
 
 
@@ -181,27 +181,41 @@ public partial class Form1 : Form {
         pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
     }
 
-    private void button1_Click(object sender, EventArgs e) {
-        if(stateManager == null || stateManager.CurrentImage == null) {
-            var customImgFormat = new FWGA();
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            customImgFormat.Load("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
-            sw.Stop();
-            MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
-            stateManager = new(customImgFormat.ToBitmap(), "C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
-            pbxWorkArea.Image = stateManager.CurrentImage;
-            return;
+    private void Form1_KeyDown(object sender, KeyEventArgs e) {
+        if (e.Control) {
+            switch (e.KeyCode) {
+                case Keys.S:
+                    SaveImageInteractive();
+                    break;
+                case Keys.O:
+                    LoadImageInteractive();
+                    break;
+                case Keys.R:
+                    RemoveImage();
+                    break;
+                //case Keys.P: // Example: Pixelate
+                //    ApplyPixelate();
+                //    break;
+                //case Keys.K: // Example: Kuwahara
+                //    ApplyKuwahara();
+                //    break;
+                //case Keys.H: // Example: Sharpen
+                //    ApplySharpen();
+                //    break;
+            }
         }
+    }
 
+    private void SaveImageInteractive() {
+        if (!stateManager.ImageLoaded)
+            return;
 
-        var currentCustom = new FWGA();
-        currentCustom.FromBitmap(stateManager.CurrentImage);
-        var sw1 = System.Diagnostics.Stopwatch.StartNew();
-        
-        currentCustom.Save("C:/Users/Mihajlo/OneDrive/Documents/Kodovi/MMS/TestSlike/img.fwca");
-
-        sw1.Stop();
-        MessageBox.Show($"Ellapsed: {sw1.Elapsed.TotalMilliseconds}");
+        try {
+            stateManager.SaveCurrentImage();
+        }
+        catch(Exception ex) {
+            MessageBox.Show(ex.Message);
+        }
     }
 }
 

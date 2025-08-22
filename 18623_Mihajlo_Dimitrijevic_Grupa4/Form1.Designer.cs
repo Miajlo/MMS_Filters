@@ -29,7 +29,6 @@
             btnKuwahara = new Button();
             btnUndo = new Button();
             btnRedo = new Button();
-            button1 = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -43,8 +42,8 @@
             pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
-            pbxWorkArea.MouseClick += pbxWorkArea_Click;
             pbxWorkArea.Paint += EmptyWorkspaceHandler;
+            pbxWorkArea.MouseClick += pbxWorkArea_Click;
             // 
             // btnSharpen
             // 
@@ -96,22 +95,11 @@
             btnRedo.UseVisualStyleBackColor = true;
             btnRedo.Click += btnRedo_Click;
             // 
-            // button1
-            // 
-            button1.Location = new Point(12, 6);
-            button1.Name = "button1";
-            button1.Size = new Size(94, 29);
-            button1.TabIndex = 6;
-            button1.Text = "button1";
-            button1.UseVisualStyleBackColor = true;
-            button1.Click += button1_Click;
-            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
-            Controls.Add(button1);
             Controls.Add(btnRedo);
             Controls.Add(btnUndo);
             Controls.Add(btnKuwahara);
@@ -132,6 +120,5 @@
         private Button btnKuwahara;
         private Button btnUndo;
         private Button btnRedo;
-        private Button button1;
     }
 }

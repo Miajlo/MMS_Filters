@@ -13,9 +13,9 @@ public static class FormatManager {
         
     }
 
-    public static bool IsSupportedCustomExtension(string extension) {
-        return _formats.ContainsKey(extension);
-    }
+    public static bool IsSupportedCustomExtension(string extension) 
+        =>_formats.ContainsKey(extension);
+    
 
     public static void RegisterFormat(ICustomImageFormat format) {
         if (format == null) throw new ArgumentNullException(nameof(format));
@@ -36,7 +36,7 @@ public static class FormatManager {
         return _formats.TryGetValue(extension, out var format) ? format : null;
     }
 
-    public static IEnumerable<string> GetAllCustomFormats() {
-        return _formats.Keys.ToList();
-    }
+    public static IEnumerable<string> GetAllCustomFormats()
+        => _formats.Keys.ToList();
+    
 }

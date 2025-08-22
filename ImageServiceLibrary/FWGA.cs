@@ -6,7 +6,7 @@ using System.IO;
 
 namespace ImageServiceLibrary;
 
-public unsafe class FWGA : ICustomImageFormat {
+public sealed unsafe class FWGA : ICustomImageFormat {
     private const string Magic = "MYIM"; // 4 bytes magic number
     private const byte DownsamplingMode = 1; // 1 = 4:2:0
 
