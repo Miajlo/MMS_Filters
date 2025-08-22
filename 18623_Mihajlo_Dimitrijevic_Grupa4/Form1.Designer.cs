@@ -41,7 +41,7 @@
             pbxWorkArea.BorderStyle = BorderStyle.FixedSingle;
             pbxWorkArea.Location = new Point(12, 104);
             pbxWorkArea.Name = "pbxWorkArea";
-            pbxWorkArea.Size = new Size(776, 334);
+            pbxWorkArea.Size = new Size(776, 316);
             pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
@@ -50,7 +50,7 @@
             // 
             // btnSharpen
             // 
-            btnSharpen.Location = new Point(389, 16);
+            btnSharpen.Location = new Point(377, 14);
             btnSharpen.Name = "btnSharpen";
             btnSharpen.Size = new Size(94, 29);
             btnSharpen.TabIndex = 1;
@@ -70,7 +70,7 @@
             // 
             // btnKuwahara
             // 
-            btnKuwahara.Location = new Point(511, 16);
+            btnKuwahara.Location = new Point(499, 16);
             btnKuwahara.Name = "btnKuwahara";
             btnKuwahara.Size = new Size(94, 29);
             btnKuwahara.TabIndex = 3;
@@ -137,7 +137,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(800, 449);
             Controls.Add(btnOpenFile);
             Controls.Add(btnSaveAs);
             Controls.Add(btnSave);

@@ -87,11 +87,9 @@ public partial class Form1 : Form {
                 stateManager.Dispose();
             stateManager.LoadImage(filePath);
 
-            // Update PictureBox with a clone of the current image
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
 
-            // Update Undo/Redo buttons
             btnUndo.Enabled = stateManager.CanUndo;
             btnRedo.Enabled = stateManager.CanRedo;
         }
@@ -112,12 +110,12 @@ public partial class Form1 : Form {
 
 
         sw.Stop();
-        //MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");        
+        //MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");                
 
-        // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
     }
+
     private void btnPixelate_Click(object sender, EventArgs e) {
         if (pbxWorkArea.Image == null)
             return;
@@ -129,11 +127,11 @@ public partial class Form1 : Form {
         sw.Stop();
         MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
 
-        // Dispose old PictureBox image and assign new one
+       
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
 
-        // Update workingImage reference if needed
+
     }
 
     private void btnKuwahara_Click(object sender, EventArgs e) {
@@ -150,7 +148,8 @@ public partial class Form1 : Form {
         //pbxWorkArea.Image = workingImage;
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
-    }
+    }    
+
 
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
