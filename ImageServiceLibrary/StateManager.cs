@@ -126,7 +126,7 @@ public class StateManager : IDisposable {
 
     #region OPERATIONS
 
-    public void ExecuteSharpen(int kernelSize = 3, int middleFactor = 5) {
+    public void ExecuteSharpen(int kernelSize = 5, int middleFactor = 5) {
         Sharpen sharpenOperation = new(CurrentImage, kernelSize, middleFactor);
         ExecuteOperation(sharpenOperation);
     }
@@ -136,7 +136,7 @@ public class StateManager : IDisposable {
         ExecuteOperation(pixelateOperation);
     }
 
-    public void ExecuteKuwahara(int kernelSize = 3) {
+    public void ExecuteKuwahara(int kernelSize = 5) {
         Kuwahara kuwaharaOperation = new(CurrentImage, kernelSize);
         ExecuteOperation(kuwaharaOperation);
     }
@@ -161,7 +161,7 @@ public class StateManager : IDisposable {
         if (!CanUndo) return;
 
         var command = _undoStack.Pop();
-        Bitmap undoImage = command.Undo(CurrentImage);
+        Bitmap undoImage = command.Undo();
 
         CurrentImage.Dispose();
         CurrentImage = undoImage;

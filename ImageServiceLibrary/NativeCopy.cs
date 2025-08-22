@@ -4,87 +4,86 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 
 public static class NativeCopy {
-    // RtlMoveMemory is exported by kernel32 under the alias CopyMemory/RtlMoveMemory
     [DllImport("kernel32.dll", EntryPoint = "RtlMoveMemory", SetLastError = false)]
-    private static extern void CopyMemory(
-        IntPtr dest,
-        IntPtr src,
-        UIntPtr count);
+    private static extern void CopyMemory(IntPtr dest, IntPtr src, UIntPtr count);
 
-    /// <summary>
-    /// Creates a 24bpp clone by locking bits and calling native CopyMemory.
-    /// </summary>
     public static Bitmap FastClone24bpp(Bitmap src) {
-        int width = src.Width;
-        int height = src.Height;
-        var dst = new Bitmap(width, height, PixelFormat.Format24bppRgb);
+        if (src == null) throw new ArgumentNullException(nameof(src));
 
-        var rect = new Rectangle(0, 0, width, height);
-        var srcData = src.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-        var dstData = dst.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+        var rect = new Rectangle(0, 0, src.Width, src.Height);
 
-        try {
-            // total bytes = stride * height
-            UIntPtr totalBytes = (UIntPtr)((long)srcData.Stride * height);
-            CopyMemory(dstData.Scan0, srcData.Scan0, totalBytes);
+        // Fast path: source already 24bpp
+        if (src.PixelFormat == PixelFormat.Format24bppRgb) {
+            var dst = new Bitmap(src.Width, src.Height, PixelFormat.Format24bppRgb);
+
+            var s = src.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            var d = dst.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            try {
+                // copy per row to handle differing/negative strides safely
+                int srcStride = s.Stride;
+                int dstStride = d.Stride;
+                int bytesPerRow = Math.Min(Math.Abs(srcStride), Math.Abs(dstStride));
+
+                IntPtr sp = s.Scan0;
+                IntPtr dp = d.Scan0;
+
+                // If stride is negative, start at the first row correctly
+                if (srcStride < 0) sp += srcStride * (src.Height - 1);
+                if (dstStride < 0) dp += dstStride * (dst.Height - 1);
+
+                for (int y = 0; y < src.Height; y++) {
+                    CopyMemory(dp, sp, (UIntPtr)(uint)bytesPerRow);
+                    sp += srcStride;
+                    dp += dstStride;
+                }
+            }
+            finally {
+                src.UnlockBits(s);
+                dst.UnlockBits(d);
+            }
+            return dst;
         }
-        finally {
-            src.UnlockBits(srcData);
-            dst.UnlockBits(dstData);
+
+        // Slow-but-safe path: convert any other format to 24bpp
+        // This lets GDI+ handle alpha/premultiplication properly.
+        return src.Clone(rect, PixelFormat.Format24bppRgb);
+    }
+
+    public static Bitmap FastClone32bpp(Bitmap src, bool premultiplied = true) {
+        if (src == null) throw new ArgumentNullException(nameof(src));
+        var fmt = premultiplied ? PixelFormat.Format32bppPArgb : PixelFormat.Format32bppArgb;
+        var rect = new Rectangle(0, 0, src.Width, src.Height);
+
+        // If already desired 32bpp format, do a fast per-row copy
+        if (src.PixelFormat == fmt) {
+            var dst = new Bitmap(src.Width, src.Height, fmt);
+            var s = src.LockBits(rect, ImageLockMode.ReadOnly, fmt);
+            var d = dst.LockBits(rect, ImageLockMode.WriteOnly, fmt);
+            try {
+                int srcStride = s.Stride;
+                int dstStride = d.Stride;
+                int bytesPerRow = Math.Min(Math.Abs(srcStride), Math.Abs(dstStride));
+
+                IntPtr sp = s.Scan0;
+                IntPtr dp = d.Scan0;
+
+                if (srcStride < 0) sp += srcStride * (src.Height - 1);
+                if (dstStride < 0) dp += dstStride * (dst.Height - 1);
+
+                for (int y = 0; y < src.Height; y++) {
+                    CopyMemory(dp, sp, (UIntPtr)(uint)bytesPerRow);
+                    sp += srcStride;
+                    dp += dstStride;
+                }
+            }
+            finally {
+                src.UnlockBits(s);
+                dst.UnlockBits(d);
+            }
+            return dst;
         }
 
-        return dst;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct BITMAPINFOHEADER {
-        public uint biSize;
-        public int biWidth;
-        public int biHeight;
-        public ushort biPlanes;
-        public ushort biBitCount;
-        public uint biCompression;
-        public uint biSizeImage;
-        public int biXPelsPerMeter;
-        public int biYPelsPerMeter;
-        public uint biClrUsed;
-        public uint biClrImportant;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    struct BITMAPINFO {
-        public BITMAPINFOHEADER bmiHeader;
-        public uint bmiColors;
-    }
-
-    [DllImport("gdi32.dll")]
-    private static extern IntPtr CreateDIBSection(
-        IntPtr hdc,
-        ref BITMAPINFO pbmi,
-        uint iUsage,
-        out IntPtr ppvBits,
-        IntPtr hSection,
-        uint dwOffset
-    );
-
-    private const int BI_RGB = 0;
-
-    /// <summary>
-    /// Creates a fast 24bpp bitmap with direct pointer access to pixel memory.
-    /// </summary>
-    public static Bitmap InitBitmap(int width, int height, out IntPtr pixelPtr) {
-        BITMAPINFO bmi = new BITMAPINFO();
-        bmi.bmiHeader.biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>();
-        bmi.bmiHeader.biWidth = width;
-        bmi.bmiHeader.biHeight = -height; // top-down
-        bmi.bmiHeader.biPlanes = 1;
-        bmi.bmiHeader.biBitCount = 24;
-        bmi.bmiHeader.biCompression = BI_RGB;
-
-        IntPtr hBitmap = CreateDIBSection(IntPtr.Zero, ref bmi, 0, out pixelPtr, IntPtr.Zero, 0);
-        if (hBitmap == IntPtr.Zero)
-            throw new InvalidOperationException("Failed to create DIB section.");
-
-        return Image.FromHbitmap(hBitmap);
+        // Convert from any other format to requested 32bpp
+        return src.Clone(rect, fmt);
     }
 }

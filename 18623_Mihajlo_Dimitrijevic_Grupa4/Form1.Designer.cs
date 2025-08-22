@@ -57,7 +57,7 @@
             // 
             // btnPixelate
             // 
-            btnPixelate.Location = new Point(65, 41);
+            btnPixelate.Location = new Point(91, 41);
             btnPixelate.Name = "btnPixelate";
             btnPixelate.Size = new Size(94, 29);
             btnPixelate.TabIndex = 2;
@@ -77,11 +77,11 @@
             // 
             // btnUndo
             // 
-            btnUndo.Location = new Point(505, 41);
+            btnUndo.Image = Properties.Resources.undoIcon;
+            btnUndo.Location = new Point(12, 12);
             btnUndo.Name = "btnUndo";
-            btnUndo.Size = new Size(94, 29);
+            btnUndo.Size = new Size(34, 33);
             btnUndo.TabIndex = 4;
-            btnUndo.Text = "Undo";
             btnUndo.UseVisualStyleBackColor = true;
             btnUndo.Click += btnUndo_Click;
             // 

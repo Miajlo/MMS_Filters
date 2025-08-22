@@ -13,5 +13,5 @@ public enum OperationType {
 public interface IOperation {
     OperationType Type { get; }
     Bitmap Execute(Bitmap input);
-    Bitmap Undo(Bitmap input);
+    Bitmap Undo();
 }

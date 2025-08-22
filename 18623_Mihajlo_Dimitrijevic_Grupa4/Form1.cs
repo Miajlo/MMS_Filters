@@ -93,7 +93,7 @@ public partial class Form1 : Form {
 
             // Update PictureBox with a clone of the current image
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+            pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
 
             // Update Undo/Redo buttons
             btnUndo.Enabled = stateManager.CanUndo;
@@ -120,7 +120,7 @@ public partial class Form1 : Form {
 
         // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
     }
     private void btnPixelate_Click(object sender, EventArgs e) {
         if (pbxWorkArea.Image == null)
@@ -135,7 +135,7 @@ public partial class Form1 : Form {
 
         // Dispose old PictureBox image and assign new one
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
 
         // Update workingImage reference if needed
     }
@@ -153,7 +153,7 @@ public partial class Form1 : Form {
 
         //pbxWorkArea.Image = workingImage;
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
     }
 
 
@@ -170,7 +170,7 @@ public partial class Form1 : Form {
         stateManager.Undo();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
     }
     //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
@@ -180,7 +180,7 @@ public partial class Form1 : Form {
         stateManager.Redo();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
     }
 
     private void Form1_KeyDown(object sender, KeyEventArgs e) {

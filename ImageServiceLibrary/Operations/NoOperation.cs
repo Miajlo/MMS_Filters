@@ -11,9 +11,9 @@ public class NoOperation : IOperation {
     private readonly Bitmap image;
     public NoOperation(Bitmap image) => this.image = new Bitmap(image);
 
-    public OperationType Type => throw new NotImplementedException();
+    public OperationType Type => OperationType.NONE;
 
     public Bitmap Execute(Bitmap input) => new Bitmap(image);
 
-    public Bitmap Undo(Bitmap input) => new Bitmap(image);
+    public Bitmap Undo() => new Bitmap(image);
 }
