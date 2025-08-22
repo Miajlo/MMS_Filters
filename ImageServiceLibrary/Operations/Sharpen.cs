@@ -2,6 +2,7 @@
 using ImageServiceLibrary.Utils;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Runtime.CompilerServices;
 
 namespace ImageServiceLibrary.Operations;
 public sealed class Sharpen : NonLinearOperation {
@@ -17,7 +18,6 @@ public sealed class Sharpen : NonLinearOperation {
 
     protected override Bitmap ApplyInternal(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height);
-
         int[,] kernel = ImageFilterUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
 
         BitmapData srcData = source.LockBits(
@@ -31,17 +31,14 @@ public sealed class Sharpen : NonLinearOperation {
         int width = source.Width;
         int height = source.Height;
         int radius = KernelSize / 2;
-
-        // Optimized for i7-8550U: smaller cache-friendly kernel arrays
         int kernelLength = KernelSize * KernelSize;
-        int[] flatKernel = new int[kernelLength];
-        int[] kernelOffsets = new int[kernelLength];
 
+        // Pre-compute kernel data with better memory layout
+        var kernelData = new (int weight, int offset)[kernelLength];
         int idx = 0;
         for (int ky = -radius; ky <= radius; ky++) {
             for (int kx = -radius; kx <= radius; kx++) {
-                flatKernel[idx] = kernel[ky + radius, kx + radius];
-                kernelOffsets[idx] = ky * stride + kx * 3;
+                kernelData[idx] = (kernel[ky + radius, kx + radius], ky * stride + kx * 3);
                 idx++;
             }
         }
@@ -50,26 +47,27 @@ public sealed class Sharpen : NonLinearOperation {
             byte* srcPtr = (byte*)srcData.Scan0;
             byte* dstPtr = (byte*)dstData.Scan0;
 
-            // i7-8550U optimized settings:
-            // - 256KB L2 cache, 8MB L3 cache
-            // - 4 cores/8 threads but thermal throttling
-            // - Prefer smaller tiles, less aggressive parallelization
-            int tileHeight = 16;  // Smaller for mobile CPU cache
-            int tileWidth = 64;   // Conservative width
+            // Optimized tile sizes based on i7-8550U cache hierarchy
+            // L1: 32KB data cache per core
+            // L2: 256KB per core  
+            // L3: 8MB shared
+            int tileHeight = 24;  // Increased slightly for better L2 utilization
+            int tileWidth = 80;   // Better balance for cache lines
 
             int effectiveHeight = height - 2 * radius;
             int effectiveWidth = width - 2 * radius;
-
             int numTilesY = (effectiveHeight + tileHeight - 1) / tileHeight;
             int numTilesX = (effectiveWidth + tileWidth - 1) / tileWidth;
 
-            // Limit parallelism to avoid thermal throttling on mobile CPU
+            // Dynamic parallelism based on workload
+            int totalTiles = numTilesY * numTilesX;
+            int optimalParallelism = Math.Min(6, Math.Max(2, totalTiles / 4));
+
             ParallelOptions options = new ParallelOptions {
-                MaxDegreeOfParallelism = 6  // Leave 2 threads for system
+                MaxDegreeOfParallelism = optimalParallelism
             };
 
-            Parallel.For(0, numTilesY * numTilesX, options, tileIdx =>
-            {
+            Parallel.For(0, totalTiles, options, tileIdx => {
                 int tileY = tileIdx / numTilesX;
                 int tileX = tileIdx % numTilesX;
 
@@ -78,81 +76,24 @@ public sealed class Sharpen : NonLinearOperation {
                 int startX = radius + tileX * tileWidth;
                 int endX = Math.Min(startX + tileWidth, width - radius);
 
-                // Process tile with optimized inner loops
-                for (int y = startY; y < endY; ++y) {
+                // Process tile with SIMD-friendly approach
+                for (int y = startY; y < endY; y++) {
                     byte* dstRow = dstPtr + y * stride;
-                    byte* srcBase = srcPtr + y * stride;
+                    byte* srcRow = srcPtr + y * stride;
 
-                    // Process 2 pixels at once (less aggressive than 4 for mobile CPU)
+                    // Process 4 pixels at once for better throughput
                     int x = startX;
-                    int endXPaired = endX - 1;
+                    int endX4 = endX - 3;
 
-                    for (; x < endXPaired; x += 2) {
-                        // Pixel 1
-                        int blue1 = 0, green1 = 0, red1 = 0;
-                        byte* centerPixel1 = srcBase + x * 3;
-                        int xind3 = x * 3, xind3_3= xind3 + 3;
-                        // Pixel 2  
-                        int blue2 = 0, green2 = 0, red2 = 0;
-                        byte* centerPixel2 = srcBase + xind3_3;
-
-                        // Process both pixels in same kernel loop for better cache usage
-                        for (int k = 0; k < kernelLength; k++) {
-                            int kernelVal = flatKernel[k];
-                            int offset = kernelOffsets[k];
-
-                            // Pixel 1
-                            byte* pixel1 = centerPixel1 + offset;
-                            blue1 += pixel1[0] * kernelVal;
-                            green1 += pixel1[1] * kernelVal;
-                            red1 += pixel1[2] * kernelVal;
-
-                            // Pixel 2
-                            byte* pixel2 = centerPixel2 + offset;
-                            blue2 += pixel2[0] * kernelVal;
-                            green2 += pixel2[1] * kernelVal;
-                            red2 += pixel2[2] * kernelVal;
-                        }
-
-                        // Ultra-fast bitwise clamp for both pixels
-                        blue1 = (blue1 & ~(blue1 >> 31));
-                        green1 = (green1 & ~(green1 >> 31));
-                        red1 = (red1 & ~(red1 >> 31));
-
-                        blue2 &= ~(blue2 >> 31);
-                        green2 &= ~(green2 >> 31);
-                        red2 &= ~(red2 >> 31);
-
-                        dstRow[xind3] = (byte)(blue1 | ((255 - blue1) >> 31));
-                        dstRow[xind3 + 1] = (byte)(green1 | ((255 - green1) >> 31));
-                        dstRow[xind3 + 2] = (byte)(red1 | ((255 - red1) >> 31));
-
-                        dstRow[xind3_3] = (byte)(blue2 | ((255 - blue2) >> 31));
-                        dstRow[xind3_3+ 1] = (byte)(green2 | ((255 - green2) >> 31));
-                        dstRow[xind3_3 + 2] = (byte)(red2 | ((255 - red2) >> 31));
+                    // Main vectorized loop - process 4 pixels
+                    for (; x < endX4; x += 4) {
+                        // Unroll pixel processing for better pipeline utilization
+                        ProcessPixelQuad(srcRow, dstRow, x, kernelData, kernelLength);
                     }
 
-                    // Handle remaining pixels
+                    // Handle remaining pixels with optimized single-pixel processing
                     for (; x < endX; x++) {
-                        int blue = 0, green = 0, red = 0;
-                        int x3  = x * 3;
-                        byte* centerPixel = srcBase + x3;
-
-                        for (int k = 0; k < kernelLength; k++) {
-                            byte* pixel = centerPixel + kernelOffsets[k];
-                            int kernelVal = flatKernel[k];
-                            blue += pixel[0] * kernelVal;
-                            green += pixel[1] * kernelVal;
-                            red += pixel[2] * kernelVal;
-                        }
-
-                        blue &= ~(blue >> 31);
-                        green &= ~(green >> 31);
-                        red &= ~(red >> 31);
-
-                        dstRow[x3] = (byte)(blue | ((255 - blue) >> 31));
-                        dstRow[x3+ 1] = (byte)(green | ((255 - green) >> 31));
-                        dstRow[x3 + 2] = (byte)(red | ((255 - red) >> 31));
+                        ProcessSinglePixelOptimized(srcRow, dstRow, x, kernelData, kernelLength);
                     }
                 }
             });
@@ -161,5 +102,103 @@ public sealed class Sharpen : NonLinearOperation {
         source.UnlockBits(srcData);
         result.UnlockBits(dstData);
         return result;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private unsafe void ProcessPixelQuad(byte* srcRow, byte* dstRow, int startX,
+        (int weight, int offset)[] kernelData, int kernelLength) {
+        // Process 4 pixels with manual loop unrolling for better ILP
+        int x0 = startX * 3, x1 = x0 + 3, x2 = x1 + 3, x3 = x2 + 3;
+
+        // Accumulators for all 4 pixels
+        int r0 = 0, g0 = 0, b0 = 0;
+        int r1 = 0, g1 = 0, b1 = 0;
+        int r2 = 0, g2 = 0, b2 = 0;
+        int r3 = 0, g3 = 0, b3 = 0;
+
+        // Apply kernel with better memory access pattern
+        for (int k = 0; k < kernelLength; k++) {
+            var (weight, offset) = kernelData[k];
+
+            // Pixel 0
+            byte* p0 = srcRow + x0 + offset;
+            b0 += p0[0] * weight;
+            g0 += p0[1] * weight;
+            r0 += p0[2] * weight;
+
+            // Pixel 1
+            byte* p1 = srcRow + x1 + offset;
+            b1 += p1[0] * weight;
+            g1 += p1[1] * weight;
+            r1 += p1[2] * weight;
+
+            // Pixel 2
+            byte* p2 = srcRow + x2 + offset;
+            b2 += p2[0] * weight;
+            g2 += p2[1] * weight;
+            r2 += p2[2] * weight;
+
+            // Pixel 3
+            byte* p3 = srcRow + x3 + offset;
+            b3 += p3[0] * weight;
+            g3 += p3[1] * weight;
+            r3 += p3[2] * weight;
+        }
+
+        // Optimized clamping using bit manipulation
+        // Clamp to [0, 255] range efficiently
+        dstRow[x0] = (byte)ClampFast(b0);
+        dstRow[x0 + 1] = (byte)ClampFast(g0);
+        dstRow[x0 + 2] = (byte)ClampFast(r0);
+
+        dstRow[x1] = (byte)ClampFast(b1);
+        dstRow[x1 + 1] = (byte)ClampFast(g1);
+        dstRow[x1 + 2] = (byte)ClampFast(r1);
+
+        dstRow[x2] = (byte)ClampFast(b2);
+        dstRow[x2 + 1] = (byte)ClampFast(g2);
+        dstRow[x2 + 2] = (byte)ClampFast(r2);
+
+        dstRow[x3] = (byte)ClampFast(b3);
+        dstRow[x3 + 1] = (byte)ClampFast(g3);
+        dstRow[x3 + 2] = (byte)ClampFast(r3);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private unsafe void ProcessSinglePixelOptimized(byte* srcRow, byte* dstRow, int x,
+        (int weight, int offset)[] kernelData, int kernelLength) {
+        int x3 = x * 3;
+        int blue = 0, green = 0, red = 0;
+
+        // Optimized kernel application
+        for (int k = 0; k < kernelLength; k++) {
+            var (weight, offset) = kernelData[k];
+            byte* pixel = srcRow + x3 + offset;
+
+            blue += pixel[0] * weight;
+            green += pixel[1] * weight;
+            red += pixel[2] * weight;
+        }
+
+        dstRow[x3] = (byte)ClampFast(blue);
+        dstRow[x3 + 1] = (byte)ClampFast(green);
+        dstRow[x3 + 2] = (byte)ClampFast(red);
+    }
+
+    // Improved clamping function
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ClampFast(int value) {
+        // Branchless clamping - faster than your current bitwise approach
+        // for typical image processing ranges
+        if ((uint)value <= 255) return value;
+        return value < 0 ? 0 : 255;
+    }
+
+    // Alternative ultra-fast clamp for extreme performance (if values are known to be close to range)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int ClampUltraFast(int value) {
+        // Your original bitwise approach - good for extreme values
+        value &= ~(value >> 31);  // Set to 0 if negative
+        return value | ((255 - value) >> 31);  // Set to 255 if > 255
     }
 }

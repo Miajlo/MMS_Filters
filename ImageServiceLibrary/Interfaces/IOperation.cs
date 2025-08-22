@@ -6,7 +6,8 @@ public enum OperationType {
     NONE = 0,
     SHARPEN,
     PIXELATE,
-    KUWAHARA
+    KUWAHARA,
+    GAUSSIAN_BLUR
 }
 
 public interface IOperation {

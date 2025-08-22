@@ -146,12 +146,14 @@ public partial class Form1 : Form {
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
-        //workingImage = KuwaharaFilter(workingImage);
+        stateManager.ExecuteKuwahara();
 
         sw.Stop();
         MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
 
         //pbxWorkArea.Image = workingImage;
+        pbxWorkArea.Image?.Dispose();
+        pbxWorkArea.Image = NativeCopy.FastClone24bpp(stateManager.CurrentImage);
     }
 
 

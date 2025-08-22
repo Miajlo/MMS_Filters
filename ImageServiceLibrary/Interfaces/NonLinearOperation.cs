@@ -11,7 +11,7 @@ public abstract class NonLinearOperation : IOperation {
 
 
     protected NonLinearOperation(Bitmap previousState) {
-        this.previousState = new Bitmap(previousState); // clone once here
+        this.previousState = NativeCopy.FastClone24bpp(previousState); // clone once here
     }
 
     public abstract OperationType Type { get; }
@@ -23,7 +23,7 @@ public abstract class NonLinearOperation : IOperation {
 
     public Bitmap Undo(Bitmap input) {
         ArgumentNullException.ThrowIfNull(previousState, "Previous State");
-        return new Bitmap(previousState);
+        return NativeCopy.FastClone24bpp(input);
     }
 
     protected abstract Bitmap ApplyInternal(Bitmap input);

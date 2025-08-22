@@ -35,4 +35,56 @@ public static class NativeCopy {
 
         return dst;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFOHEADER {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFO {
+        public BITMAPINFOHEADER bmiHeader;
+        public uint bmiColors;
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateDIBSection(
+        IntPtr hdc,
+        ref BITMAPINFO pbmi,
+        uint iUsage,
+        out IntPtr ppvBits,
+        IntPtr hSection,
+        uint dwOffset
+    );
+
+    private const int BI_RGB = 0;
+
+    /// <summary>
+    /// Creates a fast 24bpp bitmap with direct pointer access to pixel memory.
+    /// </summary>
+    public static Bitmap InitBitmap(int width, int height, out IntPtr pixelPtr) {
+        BITMAPINFO bmi = new BITMAPINFO();
+        bmi.bmiHeader.biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>();
+        bmi.bmiHeader.biWidth = width;
+        bmi.bmiHeader.biHeight = -height; // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 24;
+        bmi.bmiHeader.biCompression = BI_RGB;
+
+        IntPtr hBitmap = CreateDIBSection(IntPtr.Zero, ref bmi, 0, out pixelPtr, IntPtr.Zero, 0);
+        if (hBitmap == IntPtr.Zero)
+            throw new InvalidOperationException("Failed to create DIB section.");
+
+        return Image.FromHbitmap(hBitmap);
+    }
 }

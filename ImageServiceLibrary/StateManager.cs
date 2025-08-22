@@ -132,8 +132,13 @@ public class StateManager : IDisposable {
     }
 
     public void ExecutePixelate() {
-        Pixelate pixelateOperation = new(CurrentImage, CurrentPixelSize);
+        Pixelate pixelateOperation = new(CurrentImage, CurrentPixelSize);        
         ExecuteOperation(pixelateOperation);
+    }
+
+    public void ExecuteKuwahara(int kernelSize = 3) {
+        Kuwahara kuwaharaOperation = new(CurrentImage, kernelSize);
+        ExecuteOperation(kuwaharaOperation);
     }
 
     public void ExecuteOperation(IOperation command) {
