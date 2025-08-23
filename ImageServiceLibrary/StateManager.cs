@@ -126,7 +126,7 @@ public class StateManager : IDisposable {
 
     #region OPERATIONS
 
-    public void ExecuteSharpen(int kernelSize = 5, int middleFactor = 5) {
+    public void ExecuteSharpen(int kernelSize = 3, int middleFactor = 5) {
         Sharpen sharpenOperation = new(CurrentImage, kernelSize, middleFactor);
         ExecuteOperation(sharpenOperation);
     }

@@ -110,7 +110,7 @@ public partial class Form1 : Form {
 
 
         sw.Stop();
-        //MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");                
+        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");                
 
         pbxWorkArea.Image?.Dispose();
         pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
