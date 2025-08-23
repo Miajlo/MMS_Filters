@@ -1,5 +1,6 @@
 ﻿using ImageServiceLibrary.Extensions;
 using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Models;
 using ImageServiceLibrary.Operations;
 using ImageServiceLibrary.Utils;
 using System.Diagnostics.CodeAnalysis;
@@ -136,9 +137,14 @@ public class StateManager : IDisposable {
         ExecuteOperation(pixelateOperation);
     }
 
-    public void ExecuteKuwahara(int kernelSize = 5) {
+    public void ExecuteKuwahara(int kernelSize = 3) {
         Kuwahara kuwaharaOperation = new(CurrentImage, kernelSize);
         ExecuteOperation(kuwaharaOperation);
+    }
+
+    public void ExecuteContrast(float contrastFactor = 0.7f) {
+        Contrast contrastOperation = new(CurrentImage, contrastFactor);
+        ExecuteOperation(contrastOperation);
     }
 
     public void ExecuteOperation(IOperation command) {
@@ -189,9 +195,9 @@ public class StateManager : IDisposable {
         OnStateChanged();
     }
 
-    private void UpdateOperationStates(OperationType type) {
+    private void UpdateOperationStates(FilterType type) {
         switch (type) {
-            case OperationType.PIXELATE:
+            case FilterType.PIXELATE:
                 CurrentPixelSize *= 2;
                 break;
             default:
@@ -199,9 +205,9 @@ public class StateManager : IDisposable {
         }
     }
 
-    private void RestoreStateUndo(OperationType type) {
+    private void RestoreStateUndo(FilterType type) {
         switch (type) {
-            case OperationType.PIXELATE:
+            case FilterType.PIXELATE:
                 CurrentPixelSize /=2;
                 break;
             default:
@@ -209,9 +215,9 @@ public class StateManager : IDisposable {
         }
     }
 
-    private void RestoreStateRedo(OperationType type) {
+    private void RestoreStateRedo(FilterType type) {
         switch (type) {
-            case OperationType.PIXELATE:
+            case FilterType.PIXELATE:
                 CurrentPixelSize *=2;
                 break;
             default:

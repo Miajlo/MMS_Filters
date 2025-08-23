@@ -1,9 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using ImageServiceLibrary.Models;
 using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Interfaces;
 public abstract class NonLinearOperation : IOperation {
@@ -14,7 +10,7 @@ public abstract class NonLinearOperation : IOperation {
         this.previousState = new(previousState); // clone once here
     }
 
-    public abstract OperationType Type { get; }
+    public abstract FilterType Type { get; }
 
     public Bitmap Execute(Bitmap input) {
         ArgumentNullException.ThrowIfNull(input);        

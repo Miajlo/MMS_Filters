@@ -63,6 +63,16 @@ namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        internal static System.Drawing.Bitmap closeLogForm {
+            get {
+                object obj = ResourceManager.GetObject("closeLogForm", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         internal static System.Drawing.Bitmap openFileIcon {
             get {
                 object obj = ResourceManager.GetObject("openFileIcon", resourceCulture);

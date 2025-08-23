@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
-using System.Runtime.Intrinsics.X86;
+using ImageServiceLibrary.Models;
 
 namespace ImageServiceLibrary.Operations {
     internal class Kuwahara : NonLinearOperation {
@@ -17,7 +17,7 @@ namespace ImageServiceLibrary.Operations {
             _windowSize = parameters;
         }
 
-        public override OperationType Type => OperationType.KUWAHARA;
+        public override FilterType Type => FilterType.KUWAHARA;
 
         protected override unsafe Bitmap ApplyInternal(Bitmap input) {
             if (input == null) throw new ArgumentNullException(nameof(input));

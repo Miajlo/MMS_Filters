@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Models;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -11,7 +12,7 @@ public class NoOperation : IOperation {
     private readonly Bitmap image;
     public NoOperation(Bitmap image) => this.image = new Bitmap(image);
 
-    public OperationType Type => OperationType.NONE;
+    public FilterType Type => FilterType.NONE;
 
     public Bitmap Execute(Bitmap input) => new Bitmap(image);
 

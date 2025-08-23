@@ -1,17 +1,10 @@
-﻿using System.Drawing;
+﻿using ImageServiceLibrary.Models;
+using System.Drawing;
 
 namespace ImageServiceLibrary.Interfaces; 
 
-public enum OperationType {
-    NONE = 0,
-    SHARPEN,
-    PIXELATE,
-    KUWAHARA,
-    GAUSSIAN_BLUR
-}
-
 public interface IOperation {
-    OperationType Type { get; }
+    FilterType Type { get; }
     Bitmap Execute(Bitmap input);
     Bitmap Undo();
 }

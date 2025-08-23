@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Models;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -9,7 +10,7 @@ using System.Threading.Tasks;
 namespace ImageServiceLibrary.Operations;
 public class Pixelate : NonLinearOperation {
     public int PixelSize { get; init; }
-    public override OperationType Type => OperationType.PIXELATE;
+    public override FilterType Type => FilterType.PIXELATE;
 
     public Pixelate(Bitmap currImg, int size) : base(currImg) {
         PixelSize = size;

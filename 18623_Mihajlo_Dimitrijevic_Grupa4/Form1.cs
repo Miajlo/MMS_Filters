@@ -2,20 +2,25 @@ using ImageServiceLibrary;
 using System.Drawing.Imaging;
 using ImageServiceLibrary.Operations;
 using Microsoft.VisualBasic.ApplicationServices;
+using ImageServiceLibrary.Models;
+using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class Form1 : Form {
-    private StateManager stateManager;
-
+    private StateManager _stateManager;
+    private StatusManager _statusManager;
     public Form1() {
         InitializeComponent();
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
-        stateManager = new();
-        stateManager.StateChanged += UndoRedoManager_StateChanged;
+        _stateManager = new();
+        _stateManager.StateChanged += UndoRedoManager_StateChanged;
         KeyPreview = true; // Important to capture key events at the form level
         KeyDown += Form1_KeyDown;
 
-    }
+        _statusManager = new(this);
+
+
+    }    
 
     private void EmptyWorkspaceHandler(object sender, PaintEventArgs e) {
         var pb = (PictureBox)sender;
@@ -46,21 +51,44 @@ public partial class Form1 : Form {
     }
 
     private void RemoveImage() {
-        if (stateManager != null)
-            stateManager.Dispose(); // disposes the bitmap but keeps the manager
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "Image removed successfully.";
 
+        try {
+            if (!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "No image loaded, manager disposed.";
+            }
 
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = null;
+            _stateManager.Dispose(); // disposes the bitmap but keeps the manager
 
-        btnUndo.Enabled = false;
-        btnRedo.Enabled = false;
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = null;
 
-        pbxWorkArea.Invalidate(); // show placeholder text
+            btnUndo.Enabled = false;
+            btnRedo.Enabled = false;
+
+            pbxWorkArea.Invalidate(); // show placeholder text
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = $"Exception: {ex.Message}";
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog(
+                "REMOVE IMAGE",
+                operationResult,
+                sw.Elapsed,
+                description
+            );
+            _statusManager.Enqueue(log);
+        }
     }
 
     private void LoadImageInteractive() {
-        if (stateManager?.Dirty == true) {
+        if (_stateManager?.Dirty == true) {
             var result = MessageBox.Show(
                 "Do you want to save changes to the file?",
                 "Save File",
@@ -79,103 +107,168 @@ public partial class Form1 : Form {
     private void LoadImage(string filePath) {
         if (!File.Exists(filePath)) {
             MessageBox.Show("File does not exist.");
+            var log = new OperationLog("LOAD FILE",
+                                       Result.ERROR,
+                                       TimeSpan.Zero,
+                                       "File not found");
+            _statusManager.Enqueue(log);
             return;
         }
 
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result result = Result.SUCCESS;
+        string description = "-";
+
+
         try {
-            if (stateManager.ImageLoaded)
-                stateManager.Dispose();
-            stateManager.LoadImage(filePath);
+            if (_stateManager.ImageLoaded)
+                _stateManager.Dispose();
+            _stateManager.LoadImage(filePath);
 
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
 
-            btnUndo.Enabled = stateManager.CanUndo;
-            btnRedo.Enabled = stateManager.CanRedo;
+            btnUndo.Enabled = _stateManager.CanUndo;
+            btnRedo.Enabled = _stateManager.CanRedo;
         }
         catch (Exception ex) {
-            MessageBox.Show("Failed to load image: " + ex.Message);
+            result = Result.ERROR;
+            description = ex.Message;
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog("LOAD FILE", result, sw.Elapsed, description);
+            _statusManager.Enqueue(log);
         }
     }
 
     private void btnSharpen_Click(object sender, EventArgs e) {
-        if (!stateManager.ImageLoaded)
-            return;
-
-
-
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
-        stateManager.ExecuteSharpen();
+        try {
+            if (!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "No image loaded";
+                return; // skip execution
+            }
 
+            _stateManager.ExecuteSharpen();
 
-        sw.Stop();
-        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");                
-
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
+            // Update picture box
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // optional: include more details
+        }
+        finally {
+            sw.Stop();
+            _statusManager.Enqueue(new OperationLog(
+                FilterType.SHARPEN.ToString(),
+                operationResult,
+                sw.Elapsed,
+                description
+            ));
+        }
     }
 
     private void btnPixelate_Click(object sender, EventArgs e) {
-        if (pbxWorkArea.Image == null)
-            return;
-
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
-        stateManager.ExecutePixelate();
+        try {
+            if (!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "No image loaded";
+                return; // skip execution
+            }
 
-        sw.Stop();
-        MessageBox.Show($"Elapsed: {sw.Elapsed.TotalMilliseconds}");
+            _stateManager.ExecutePixelate();
 
-       
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
-
+            // Update picture box
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // optional: include more details
+        }
+        finally {
+            sw.Stop();
+            _statusManager.Enqueue(new OperationLog(
+                FilterType.PIXELATE.ToString(),
+                operationResult,
+                sw.Elapsed,
+                description
+            ));
+        }
 
     }
 
     private void btnKuwahara_Click(object sender, EventArgs e) {
-        if (pbxWorkArea.Image == null)
-            return;
-
         var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
-        stateManager.ExecuteKuwahara();
+        try {
+            if (!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "No image loaded";
+                return; // skip execution
+            }
 
-        sw.Stop();
-        MessageBox.Show($"Ellapsed: {sw.Elapsed.TotalMilliseconds}");
+            _stateManager.ExecuteKuwahara();
 
-        //pbxWorkArea.Image = workingImage;
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
-    }    
+            // Update picture box
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // optional: include more details
+        }
+        finally {
+            sw.Stop();
+            _statusManager.Enqueue(new OperationLog(
+                FilterType.KUWAHARA.ToString(),
+                operationResult,
+                sw.Elapsed,
+                description
+            ));
+        }
+    }
+
 
 
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        btnUndo.Enabled = stateManager!.CanUndo;
-        btnRedo.Enabled = stateManager!.CanRedo;
+        btnUndo.Enabled = _stateManager!.CanUndo;
+        btnRedo.Enabled = _stateManager!.CanRedo;
     }
 
     private void btnUndo_Click(object sender, EventArgs e) {
 
-        if (!stateManager.CanUndo)
+        if (!_stateManager.CanUndo)
             return;
 
-        stateManager.Undo();
+        _stateManager.Undo();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
     }
     //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
-        if (!stateManager.CanRedo)
+        if (!_stateManager.CanRedo)
             return;
 
-        stateManager.Redo();
+        _stateManager.Redo();
 
         pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(stateManager.CurrentImage);
+        pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
     }
 
     private void Form1_KeyDown(object sender, KeyEventArgs e) {
@@ -202,11 +295,11 @@ public partial class Form1 : Form {
     }
 
     private void SaveImageInteractive() {
-        if (!stateManager.ImageLoaded)
+        if (!_stateManager.ImageLoaded)
             return;
 
         try {
-            stateManager.SaveCurrentImage();
+            _stateManager.SaveCurrentImage();
         }
         catch (Exception ex) {
             MessageBox.Show(ex.Message);
@@ -219,11 +312,44 @@ public partial class Form1 : Form {
 
     private void SaveCurrentImageAs() {
         using SaveFileDialog sfd = new();
-        if (sfd.ShowDialog() == DialogResult.OK) {
-            stateManager.SaveAsCurrentImage(sfd.FileName);
+        if (sfd.ShowDialog() != DialogResult.OK) {
+            var log = new OperationLog(
+                    "SAVE FILE",
+                    Result.SUCCESS,
+                    TimeSpan.Zero,
+                    "User cancelled save"
+            );
+            _statusManager.Enqueue(log);
+            return;
+        }
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
+
+        try {
+            bool fileExists = File.Exists(sfd.FileName);
+
+            _stateManager.SaveAsCurrentImage(sfd.FileName);
+
+            // If file already existed, mark as warning
+            if (fileExists)
+                operationResult = Result.WARNING;
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // Optionally add more details
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog(
+                "SAVE FILE",
+                operationResult,
+                sw.Elapsed,
+                description
+            );
+            _statusManager.Enqueue(log);
         }
     }
-
     private void btnSaveAs_Click(object sender, EventArgs e) {
         SaveCurrentImageAs();
     }
@@ -231,5 +357,42 @@ public partial class Form1 : Form {
     private void btnOpenFile_Click(object sender, EventArgs e) {
         LoadImageInteractive();
     }
+
+    private void btnContrast_Click(object sender, EventArgs e) {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
+
+        try {
+            if (!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "No image loaded";
+                return; // skip execution
+            }
+
+            _stateManager.ExecutePixelate();
+
+            // Update picture box
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // optional: include more details
+        }
+        finally {
+            sw.Stop();
+            _statusManager.Enqueue(new OperationLog(
+                FilterType.CONTRAST.ToString(),
+                operationResult,
+                sw.Elapsed,
+                description
+            ));
+        }
+    }
+
+
+
+
 }
 

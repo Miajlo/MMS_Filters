@@ -32,6 +32,7 @@
             btnSave = new Button();
             btnSaveAs = new Button();
             btnOpenFile = new Button();
+            btnContrast = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -39,9 +40,9 @@
             // 
             pbxWorkArea.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             pbxWorkArea.BorderStyle = BorderStyle.FixedSingle;
-            pbxWorkArea.Location = new Point(12, 104);
+            pbxWorkArea.Location = new Point(12, 66);
             pbxWorkArea.Name = "pbxWorkArea";
-            pbxWorkArea.Size = new Size(776, 316);
+            pbxWorkArea.Size = new Size(709, 326);
             pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
@@ -50,9 +51,9 @@
             // 
             // btnSharpen
             // 
-            btnSharpen.Location = new Point(377, 14);
+            btnSharpen.Location = new Point(261, 10);
             btnSharpen.Name = "btnSharpen";
-            btnSharpen.Size = new Size(94, 29);
+            btnSharpen.Size = new Size(71, 29);
             btnSharpen.TabIndex = 1;
             btnSharpen.Text = "Sharpen";
             btnSharpen.UseVisualStyleBackColor = true;
@@ -60,9 +61,9 @@
             // 
             // btnPixelate
             // 
-            btnPixelate.Location = new Point(277, 16);
+            btnPixelate.Location = new Point(338, 10);
             btnPixelate.Name = "btnPixelate";
-            btnPixelate.Size = new Size(94, 29);
+            btnPixelate.Size = new Size(71, 29);
             btnPixelate.TabIndex = 2;
             btnPixelate.Text = "Pixelate";
             btnPixelate.UseVisualStyleBackColor = true;
@@ -70,9 +71,9 @@
             // 
             // btnKuwahara
             // 
-            btnKuwahara.Location = new Point(499, 16);
+            btnKuwahara.Location = new Point(503, 10);
             btnKuwahara.Name = "btnKuwahara";
-            btnKuwahara.Size = new Size(94, 29);
+            btnKuwahara.Size = new Size(82, 29);
             btnKuwahara.TabIndex = 3;
             btnKuwahara.Text = "Kuwahara";
             btnKuwahara.UseVisualStyleBackColor = true;
@@ -82,7 +83,7 @@
             // 
             btnUndo.BackgroundImageLayout = ImageLayout.Stretch;
             btnUndo.Image = Properties.Resources.undoIcon;
-            btnUndo.Location = new Point(168, 12);
+            btnUndo.Location = new Point(159, 10);
             btnUndo.Name = "btnUndo";
             btnUndo.Size = new Size(34, 33);
             btnUndo.TabIndex = 4;
@@ -93,7 +94,7 @@
             // 
             btnRedo.BackgroundImageLayout = ImageLayout.Stretch;
             btnRedo.Image = Properties.Resources.redoIcon;
-            btnRedo.Location = new Point(208, 12);
+            btnRedo.Location = new Point(199, 10);
             btnRedo.Name = "btnRedo";
             btnRedo.Size = new Size(39, 33);
             btnRedo.TabIndex = 5;
@@ -133,11 +134,22 @@
             btnOpenFile.UseVisualStyleBackColor = true;
             btnOpenFile.Click += btnOpenFile_Click;
             // 
+            // btnContrast
+            // 
+            btnContrast.Location = new Point(415, 10);
+            btnContrast.Name = "btnContrast";
+            btnContrast.Size = new Size(82, 29);
+            btnContrast.TabIndex = 9;
+            btnContrast.Text = "Contrast";
+            btnContrast.UseVisualStyleBackColor = true;
+            btnContrast.Click += btnContrast_Click;
+            // 
             // Form1
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 449);
+            ClientSize = new Size(733, 438);
+            Controls.Add(btnContrast);
             Controls.Add(btnOpenFile);
             Controls.Add(btnSaveAs);
             Controls.Add(btnSave);
@@ -164,5 +176,6 @@
         private Button btnSave;
         private Button btnSaveAs;
         private Button btnOpenFile;
+        private Button btnContrast;
     }
 }

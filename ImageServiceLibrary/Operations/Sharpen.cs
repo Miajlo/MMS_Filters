@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.Models;
 using ImageServiceLibrary.Utils;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -9,7 +10,7 @@ public sealed class Sharpen : NonLinearOperation {
     private int KernelSize { get; init; }
     private int MiddleFactor { get; init; }
 
-    public override OperationType Type => OperationType.SHARPEN;
+    public override FilterType Type => FilterType.SHARPEN;
 
     public Sharpen(Bitmap currImg, int kernelSize, int middleFactor) : base(currImg) {
         KernelSize = kernelSize;

@@ -1,0 +1,104 @@
+﻿using ImageServiceLibrary.Models;
+namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+public class StatusManager {
+    private readonly Form _form;
+    private readonly StatusStrip _statusStrip;
+    private readonly ToolStripStatusLabel _labelPrefix;
+    private readonly ToolStripStatusLabel _lblOperationInfoText;
+
+    private readonly Queue<OperationLog> _queue = new();
+    private readonly List<OperationLog> _history = new();
+    private readonly int _defaultDurationMs;
+    private bool _processing;
+
+    public StatusManager(Form form, int defaultDurationMs = 3000) {
+        _form = form ?? throw new ArgumentNullException(nameof(form));
+        _defaultDurationMs = defaultDurationMs;
+
+        // Create and configure strip and labels
+        _statusStrip = new StatusStrip { Dock = DockStyle.Bottom, Visible = true };
+        _labelPrefix = new ToolStripStatusLabel { Text = "INFO:" };
+        _lblOperationInfoText = new ToolStripStatusLabel {
+            Spring = true,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Text = "Ready.",
+            ForeColor = Color.White
+        };
+
+        _statusStrip.Items.Add(_labelPrefix);
+        _statusStrip.Items.Add(_lblOperationInfoText);
+
+        _form.Controls.Add(_statusStrip);
+    }
+
+    public IReadOnlyList<OperationLog> LogHistory => _history.AsReadOnly();
+
+    public void Enqueue(OperationLog log, int? durationMs = null) {
+        lock (_queue) {
+            _queue.Enqueue(log);
+            _history.Add(log);
+
+            if (!_processing) {
+                _processing = true;
+                _ = ProcessQueueAsync(durationMs ?? _defaultDurationMs);
+            }
+        }
+    }
+
+    private async Task ProcessQueueAsync(int durationMs) {
+        while (true) {
+            OperationLog log;
+            lock (_queue) {
+                if (_queue.Count == 0) {
+                    _processing = false;
+                    return;
+                }
+                log = _queue.Dequeue();
+            }
+
+            UpdateStatus(log);
+
+            await Task.Delay(durationMs).ConfigureAwait(true);
+
+            ClearStatus();
+        }
+    }
+
+    private void UpdateStatus(OperationLog log) {
+        void action() {
+            _labelPrefix.Text = "INFO:";
+            _lblOperationInfoText.Text = $"{log.Operation} ELAPSED [{OperationLog.FormatElapsed(log.ElapsedTime)}]";
+            (_lblOperationInfoText.BackColor, _lblOperationInfoText.ForeColor) = GetColors(log.Result);
+            _statusStrip.Visible = true;
+        }
+
+        if (_form.IsHandleCreated && !_form.IsDisposed) {
+            if (_form.InvokeRequired) _form.BeginInvoke((Action)action);
+            else action();
+        }
+    }
+
+    private void ClearStatus() {
+        if (_form.IsHandleCreated && !_form.IsDisposed) {
+            void action() {
+                _lblOperationInfoText.Text = "READY";
+                _lblOperationInfoText.BackColor = Color.White;
+                _statusStrip.BackColor = Color.White; // idle color
+                _labelPrefix.ForeColor = Color.Black;
+                _lblOperationInfoText.ForeColor = Color.Black;
+            }
+
+            if (_form.InvokeRequired) _form.BeginInvoke((Action)action);
+            else action();
+        }
+    }
+
+
+
+    private static (Color Back, Color Fore) GetColors(Result result) => result switch {
+        Result.SUCCESS => (Color.FromArgb(40, 167, 69), Color.White),
+        Result.WARNING => (Color.FromArgb(255, 193, 7), Color.Black),
+        Result.ERROR => (Color.FromArgb(220, 53, 69), Color.White),
+        _ => (Color.Gray, Color.White)
+    };
+}
