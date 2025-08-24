@@ -137,7 +137,7 @@ public class StateManager : IDisposable {
         ExecuteOperation(pixelateOperation);
     }
 
-    public void ExecuteKuwahara(int kernelSize = 5) {
+    public void ExecuteKuwahara(int kernelSize = 3) {
         Kuwahara kuwaharaOperation = new(CurrentImage, kernelSize);
         ExecuteOperation(kuwaharaOperation);
     }

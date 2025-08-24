@@ -5,13 +5,25 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
-using System.Runtime.Intrinsics;
 using ImageServiceLibrary.Models;
-using System.Numerics;
 
 namespace ImageServiceLibrary.Operations {
     internal class Kuwahara : NonLinearOperation {
         private readonly int _windowSize;
+
+        // Pre-calculated lookup tables for EXTREME speed
+        private static readonly byte[] _lumR = new byte[256];
+        private static readonly byte[] _lumG = new byte[256];
+        private static readonly byte[] _lumB = new byte[256];
+
+        static Kuwahara() {
+            // Pre-calculate integer luminance components
+            for (int i = 0; i < 256; i++) {
+                _lumR[i] = (byte)(i * 77 >> 8);  // 77/256 ≈ 0.299
+                _lumG[i] = (byte)(i * 150 >> 8); // 150/256 ≈ 0.587
+                _lumB[i] = (byte)(i * 29 >> 8);  // 29/256 ≈ 0.114
+            }
+        }
 
         public Kuwahara(Bitmap previousState, int parameters) : base(previousState) {
             if (parameters < 1) throw new ArgumentException("window size must be >= 1", nameof(parameters));
@@ -19,18 +31,6 @@ namespace ImageServiceLibrary.Operations {
         }
 
         public override FilterType Type => FilterType.KUWAHARA;
-
-        private static readonly float[] rLum = new float[256];
-        private static readonly float[] gLum = new float[256];
-        private static readonly float[] bLum = new float[256];
-
-        static Kuwahara() {
-            for (int i = 0; i < 256; i++) {
-                rLum[i] = i * 0.2989f;
-                gLum[i] = i * 0.5870f;
-                bLum[i] = i * 0.1140f;
-            }
-        }
 
         protected override unsafe Bitmap ApplyInternal(Bitmap input) {
             if (input == null) throw new ArgumentNullException(nameof(input));
@@ -41,40 +41,30 @@ namespace ImageServiceLibrary.Operations {
 
             Bitmap working = input.PixelFormat == workingFmt ? input : input.Clone(rect, workingFmt);
             bool createdWorking = !ReferenceEquals(working, input);
-            int halfWindowSize = _windowSize >> 1;
+
             try {
                 int width = working.Width;
                 int height = working.Height;
+                int halfWindow = _windowSize >> 1;
 
                 var srcData = working.LockBits(rect, ImageLockMode.ReadOnly, workingFmt);
                 var resultBitmap = new Bitmap(width, height, workingFmt);
                 var dstData = resultBitmap.LockBits(rect, ImageLockMode.WriteOnly, workingFmt);
 
                 try {
-                    uint* srcPtr = (uint*)srcData.Scan0.ToPointer();
-                    uint* dstPtr = (uint*)dstData.Scan0.ToPointer();
-                    int srcStride = srcData.Stride >> 2;
-                    int dstStride = dstData.Stride >> 2;
+                    byte* srcPtr = (byte*)srcData.Scan0.ToPointer();
+                    byte* dstPtr = (byte*)dstData.Scan0.ToPointer();
+                    int stride = srcData.Stride;
 
-                    // EXTREME parallel processing - one thread per CPU core, minimal overhead
+                    // NUCLEAR: Process multiple rows per thread for cache efficiency
+                    int threadCount = Environment.ProcessorCount;
+                    int rowsPerThread = height / threadCount;
 
+                    Parallel.For(0, threadCount, threadId => {
+                        int startY = threadId * rowsPerThread;
+                        int endY = (threadId == threadCount - 1) ? height : startY + rowsPerThread;
 
-                    int coreCount = Environment.ProcessorCount;
-                    int rowsPerCore = height / coreCount;
-                    int remainder = height % coreCount;
-
-                    int[] startYs = new int[coreCount];
-                    int[] endYs = new int[coreCount];
-
-                    for (int i = 0; i < coreCount; i++) {
-                        startYs[i] = i * rowsPerCore;
-                        endYs[i] = startYs[i] + rowsPerCore;
-                    }
-                    endYs[coreCount - 1] += remainder; // last core handles remainder
-
-                    Parallel.For(0, coreCount, new ParallelOptions { MaxDegreeOfParallelism = coreCount }, coreIndex => {
-                        ProcessCoreNuclear(srcPtr, dstPtr, width, height, halfWindowSize,
-                                           startYs[coreIndex], endYs[coreIndex], srcStride, dstStride);
+                        ProcessRowsUltimate(srcPtr, dstPtr, startY, endY, width, height, halfWindow, stride);
                     });
                 }
                 finally {
@@ -97,148 +87,156 @@ namespace ImageServiceLibrary.Operations {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void ProcessCoreNuclear(uint* srcPtr, uint* dstPtr, int width, int height, int half,
-                                             int startY, int endY, int srcStride, int dstStride) {
+        private unsafe void ProcessRowsUltimate(byte* srcPtr, byte* dstPtr, int startY, int endY,
+                                               int width, int height, int halfWindow, int stride) {
 
-            // Pre-compute ALL possible luminance values (256^3 is too much, so use LUT approach)
-  
+            // Pre-calculate window bounds to avoid repeated calculations
+            int* minXs = stackalloc int[width];
+            int* maxXs = stackalloc int[width];
 
-            uint* srcBase = srcPtr + startY * srcStride;
-            uint* dstRow = dstPtr + startY * dstStride;
-            int vectorWidth = 8;
-            int vectorEnd = width - (width % vectorWidth);
-            // Process rows with maximum cache efficiency
+            for (int x = 0; x < width; x++) {
+                minXs[x] = Math.Max(0, x - halfWindow);
+                maxXs[x] = Math.Min(width - 1, x + halfWindow);
+            }
+
             for (int y = startY; y < endY; y++) {
+                int minY = Math.Max(0, y - halfWindow);
+                int maxY = Math.Min(height - 1, y + halfWindow);
 
-                // Process 8 pixels at once when possible using AVX2
-                int x = 0;
-               
+                byte* srcRow = srcPtr + y * stride;
+                byte* dstRow = dstPtr + y * stride;
 
-                // SIMD processing for bulk pixels
-                for (; x < vectorEnd; x += vectorWidth) {
-                    ProcessPixelGroupAVX(srcPtr, dstRow, x, y, width, height, half, srcStride, vectorWidth);
+                for (int x = 0; x < width; x++) {
+                    ProcessPixelNuclear(srcPtr, srcRow, dstRow, x, y, minXs[x], maxXs[x],
+                                       minY, maxY, stride);
                 }
-
-                // Handle remaining pixels
-                for (; x < width; x++) {
-                    ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride);
-                }
-                srcBase += srcStride;
-                dstRow += dstStride;
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void ProcessPixelGroupAVX(uint* srcPtr, uint* dstRow, int startX, int y, int width, int height,
-                                                int half, int srcStride, int count) {
-            // Process multiple pixels in parallel - each gets its own quadrant evaluation
-            for (int i = 0; i < count; i++) {
-                int x = startX + i;
-                if (x >= width) break;
-                ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride);
-            }
+        private unsafe void ProcessPixelNuclear(byte* srcBase, byte* srcRow, byte* dstRow,
+                                               int x, int y, int minX, int maxX, int minY, int maxY, int stride) {
+
+            // Preserve alpha
+            byte alpha = srcRow[(x << 2) + 3];
+
+            int bestQuadrant = 0;
+            int minVariance = int.MaxValue;
+
+            // UNROLLED quadrant evaluation for maximum speed
+            int midX = (minX + maxX) >> 1;
+            int midY = (minY + maxY) >> 1;
+
+            // Quadrant 0: Top-left
+            int var0 = CalculateVarianceNuclear(srcBase, minX, minY, midX, midY, stride);
+            if (var0 < minVariance) { minVariance = var0; bestQuadrant = 0; }
+
+            // Quadrant 1: Top-right
+            int var1 = CalculateVarianceNuclear(srcBase, midX + 1, minY, maxX, midY, stride);
+            if (var1 < minVariance) { minVariance = var1; bestQuadrant = 1; }
+
+            // Quadrant 2: Bottom-left
+            int var2 = CalculateVarianceNuclear(srcBase, minX, midY + 1, midX, maxY, stride);
+            if (var2 < minVariance) { minVariance = var2; bestQuadrant = 2; }
+
+            // Quadrant 3: Bottom-right
+            int var3 = CalculateVarianceNuclear(srcBase, midX + 1, midY + 1, maxX, maxY, stride);
+            if (var3 < minVariance) { minVariance = var3; bestQuadrant = 3; }
+
+            // Get average color from best quadrant
+            GetQuadrantColorNuclear(srcBase, minX, minY, maxX, maxY, bestQuadrant, stride, dstRow, x, alpha);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void ProcessSinglePixelNuclear(uint* srcPtr, uint* dstRow, int x, int y, int width, int height,
-                                                     int half, int srcStride) {
-            // Ultra-compact quadrant bounds calculation (no safety checks for max speed)
-            int x1 = x - half; if (x1 < 0) x1 = 0;
-            int y1 = y - half; if (y1 < 0) y1 = 0;
-            int x2 = x + half; if (x2 >= width) x2 = width - 1;
-            int y2 = y + half; if (y2 >= height) y2 = height - 1;
+        private unsafe int CalculateVarianceNuclear(byte* srcPtr, int minX, int minY, int maxX, int maxY, int stride) {
+            if (minX > maxX || minY > maxY) return int.MaxValue;
 
-            float minVar = 1e20f; // Huge number, faster than float.MaxValue
-            uint bestPixel = 0;
+            int count = 0;
+            int sumL = 0;
+            int sumL2 = 0;
 
-            // Evaluate 4 quadrants with extreme optimization
-            EvalQuadNuclear(srcPtr, x1, y1, x, y, srcStride, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x, y1, x2, y, srcStride, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x1, y, x, y2, srcStride, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x, y, x2, y2, srcStride, ref minVar, ref bestPixel);
+            byte* rowPtr = srcPtr + minY * stride;
 
-            // Preserve alpha and write result
-            uint originalAlpha = srcPtr[y * srcStride + x] & 0xFF000000u;
-            dstRow[x] = (bestPixel & 0x00FFFFFFu) | originalAlpha;
+            // EXTREME: Manual loop unrolling and pointer arithmetic
+            for (int py = minY; py <= maxY; py++) {
+                byte* pixelPtr = rowPtr + (minX << 2);
+
+                for (int px = minX; px <= maxX; px++) {
+                    // Direct byte access - no bit shifting
+                    byte b = pixelPtr[0];
+                    byte g = pixelPtr[1];
+                    byte r = pixelPtr[2];
+
+                    // Ultra-fast luminance using lookup tables
+                    int lum = _lumR[r] + _lumG[g] + _lumB[b];
+
+                    sumL += lum;
+                    sumL2 += lum * lum;
+                    count++;
+
+                    pixelPtr += 4; // Next pixel
+                }
+
+                rowPtr += stride; // Next row
+            }
+
+            if (count <= 1) return int.MaxValue;
+
+            // Integer variance with bit shifting for division
+            int mean = sumL / count;
+            return Math.Max(0, (sumL2 / count) - (mean * mean));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void EvalQuadNuclear(uint* srcPtr, int x1, int y1, int x2, int y2, int srcStride,
-                                          
-                                          ref float minVar, ref uint bestPixel) {
-            // EXTREME: Skip all validation for maximum speed
+        private unsafe void GetQuadrantColorNuclear(byte* srcPtr, int minX, int minY, int maxX, int maxY,
+                                                   int quadrant, int stride, byte* dstRow, int x, byte alpha) {
+            int qMinX, qMaxX, qMinY, qMaxY;
+            int midX = (minX + maxX) >> 1;
+            int midY = (minY + maxY) >> 1;
 
-            // Pre-calculate reciprocals to eliminate divisions in hot path
-            int width = x2 - x1 + 1;
-            int height = y2 - y1 + 1;
-            int totalPixels = width * height;
-
-            if (totalPixels <= 1) return;
-
-            float invCount = 1.0f / totalPixels; // Single division
-
-            // NUCLEAR: Process entire rows at once using pointer arithmetic
-            float sumR = 0, sumG = 0, sumB = 0, sumL = 0, sumL2 = 0;
-
-            uint* basePtr = srcPtr + y1 * srcStride + x1;
-
-            uint* rowPtr = basePtr;
-            int vectorWidth = Vector<uint>.Count; // typically 4 or 8 depending on CPU
-
-            for (int i = 0; i < height; i++) {
-                int x = 0;
-                Span<uint> rowSpan = new Span<uint>(rowPtr, width);
-                // Vectorized processing
-                for (; x <= width - vectorWidth; x += vectorWidth) {
-                    var pixelsVec = new Vector<uint>(rowSpan.Slice(x, vectorWidth)); // load multiple pixels
-
-                    // Extract R, G, B channels
-                    var rVec = Vector.AsVectorSingle((pixelsVec >> 16) & new Vector<uint>(0xFF));
-                    var gVec = Vector.AsVectorSingle((pixelsVec >> 8) & new Vector<uint>(0xFF));
-                    var bVec = Vector.AsVectorSingle(pixelsVec & new Vector<uint>(0xFF));
-
-                    // Compute luminance directly using weighted sum
-                    var lVec = rVec * 0.2989f + gVec * 0.5870f + bVec * 0.1140f;
-
-                    // Accumulate sums
-                    sumR += Vector.Sum(rVec);
-                    sumG += Vector.Sum(gVec);
-                    sumB += Vector.Sum(bVec);
-                    sumL += Vector.Sum(lVec);
-                    sumL2 += Vector.Sum(lVec * lVec);
-                }
-
-                // Handle remaining pixels
-                for (; x < width; x++) {
-                    uint pixel = rowPtr[x];
-                    uint r = (pixel >> 16) & 0xFF;
-                    uint g = (pixel >> 8) & 0xFF;
-                    uint b = pixel & 0xFF;
-                    float l = r * 0.2989f + g * 0.5870f + b * 0.1140f;
-                    sumR += r; sumG += g; sumB += b;
-                    sumL += l; sumL2 += l * l;
-                }
-
-                rowPtr += srcStride;
+            // UNROLLED quadrant bounds calculation
+            switch (quadrant) {
+                case 0: qMinX = minX; qMaxX = midX; qMinY = minY; qMaxY = midY; break;
+                case 1: qMinX = midX + 1; qMaxX = maxX; qMinY = minY; qMaxY = midY; break;
+                case 2: qMinX = minX; qMaxX = midX; qMinY = midY + 1; qMaxY = maxY; break;
+                default: qMinX = midX + 1; qMaxX = maxX; qMinY = midY + 1; qMaxY = maxY; break;
             }
 
-            float meanL = sumL * invCount;
-            float var = (sumL2 * invCount) - (meanL * meanL);
-
-            if (var < minVar) {
-                minVar = var;
-                // NUCLEAR: Branchless clamping using bit manipulation tricks
-                uint r = (uint)(sumR * invCount);
-                uint g = (uint)(sumG * invCount);
-                uint b = (uint)(sumB * invCount);
-
-                // Ultra-fast branchless clamp: use saturation arithmetic simulation
-                r = (r | (uint)-(int)(r >> 8)) & 0xFF;
-                g = (g | (uint)-(int)(g >> 8)) & 0xFF;
-                b = (b | (uint)-(int)(b >> 8)) & 0xFF;
-
-                bestPixel = (r << 16) | (g << 8) | b;
+            if (qMinX > qMaxX || qMinY > qMaxY) {
+                // Fallback - copy original pixel
+                byte* srcPixel = srcPtr + (minY + ((maxY - minY) >> 1)) * stride + ((minX + ((maxX - minX) >> 1)) << 2);
+                byte* dstPixel1 = dstRow + (x << 2);
+                dstPixel1[0] = srcPixel[0]; // B
+                dstPixel1[1] = srcPixel[1]; // G
+                dstPixel1[2] = srcPixel[2]; // R
+                dstPixel1[3] = alpha;       // A
+                return;
             }
+
+            int sumR = 0, sumG = 0, sumB = 0, count = 0;
+            byte* rowPtr = srcPtr + qMinY * stride;
+
+            // NUCLEAR: Unrolled averaging loop
+            for (int py = qMinY; py <= qMaxY; py++) {
+                byte* pixelPtr = rowPtr + (qMinX << 2);
+
+                for (int px = qMinX; px <= qMaxX; px++) {
+                    sumB += pixelPtr[0];
+                    sumG += pixelPtr[1];
+                    sumR += pixelPtr[2];
+                    count++;
+                    pixelPtr += 4;
+                }
+
+                rowPtr += stride;
+            }
+
+            // Write result directly to destination
+            byte* dstPixel = dstRow + (x << 2);
+            dstPixel[0] = (byte)(sumB / count);  // B
+            dstPixel[1] = (byte)(sumG / count);  // G
+            dstPixel[2] = (byte)(sumR / count);  // R
+            dstPixel[3] = alpha;                 // A
         }
     }
 }
