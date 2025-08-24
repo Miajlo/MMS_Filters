@@ -5,10 +5,10 @@ using Microsoft.VisualBasic.ApplicationServices;
 using ImageServiceLibrary.Models;
 using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
-public partial class Form1 : Form {
-    private StateManager _stateManager;
-    private StatusManager _statusManager;
-    public Form1() {
+public partial class MainForm : Form {
+    private readonly StateManager _stateManager;
+    private readonly StatusManager _statusManager;
+    public MainForm() {
         InitializeComponent();
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
@@ -59,6 +59,7 @@ public partial class Form1 : Form {
             if (!_stateManager.ImageLoaded) {
                 operationResult = Result.ERROR;
                 description = "No image loaded, manager disposed.";
+                return;
             }
 
             _stateManager.Dispose(); // disposes the bitmap but keeps the manager
@@ -188,7 +189,7 @@ public partial class Form1 : Form {
             }
 
             _stateManager.ExecutePixelate();
-
+             sw.Stop();
             // Update picture box
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
@@ -295,14 +296,33 @@ public partial class Form1 : Form {
     }
 
     private void SaveImageInteractive() {
-        if (!_stateManager.ImageLoaded)
-            return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
         try {
+            if(!_stateManager.ImageLoaded) {
+                operationResult = Result.ERROR;
+                description = "IMAGE NOT LOADED";
+                return;
+            }
+
             _stateManager.SaveCurrentImage();
+
         }
         catch (Exception ex) {
-            MessageBox.Show(ex.Message);
+            operationResult = Result.ERROR;
+            description = ex.Message; // Optionally add more details
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog(
+                "SAVE FILE",
+                operationResult,
+                sw.Elapsed,
+                description
+            );
+            _statusManager.Enqueue(log);
         }
     }
 

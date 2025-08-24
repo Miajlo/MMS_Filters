@@ -249,7 +249,7 @@ namespace ImageServiceLibrary.Operations {
             }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
         private unsafe void ProcessPixelFast(uint pixel, float* rLum, float* gLum, float* bLum,
                                            ref float sumR, ref float sumG, ref float sumB,
                                            ref float sumL, ref float sumL2) {

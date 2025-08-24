@@ -9,9 +9,10 @@ public class StatusManager {
     private readonly Queue<OperationLog> _queue = new();
     private readonly List<OperationLog> _history = new();
     private readonly int _defaultDurationMs;
-    private bool _processing;
+    private volatile bool _processing;
+    private const string DEFAULT_INFO_TEXT = "CLICK FOR MORE INFORMATION";
 
-    public StatusManager(Form form, int defaultDurationMs = 3000) {
+    public StatusManager(Form form, int defaultDurationMs = 1000) {
         _form = form ?? throw new ArgumentNullException(nameof(form));
         _defaultDurationMs = defaultDurationMs;
 
@@ -21,8 +22,18 @@ public class StatusManager {
         _lblOperationInfoText = new ToolStripStatusLabel {
             Spring = true,
             TextAlign = ContentAlignment.MiddleCenter,
-            Text = "Ready.",
-            ForeColor = Color.White
+            Text = DEFAULT_INFO_TEXT,
+            ForeColor = Color.White,            
+        };
+
+        _lblOperationInfoText.Click += (sender, e) =>
+        {
+            // Create the form with current history
+            var logForm = new LogForm(_history);
+
+            // Optionally show as dialog
+            logForm.StartPosition = FormStartPosition.CenterParent;
+            logForm.ShowDialog(_form); // or .Show() if you want it non-modal
         };
 
         _statusStrip.Items.Add(_labelPrefix);
@@ -81,7 +92,7 @@ public class StatusManager {
     private void ClearStatus() {
         if (_form.IsHandleCreated && !_form.IsDisposed) {
             void action() {
-                _lblOperationInfoText.Text = "READY";
+                _lblOperationInfoText.Text = DEFAULT_INFO_TEXT;
                 _lblOperationInfoText.BackColor = Color.White;
                 _statusStrip.BackColor = Color.White; // idle color
                 _labelPrefix.ForeColor = Color.Black;

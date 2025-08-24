@@ -9,7 +9,7 @@ public static class FormatManager {
 
     static FormatManager() {
         // Register all supported formats
-        RegisterFormat(new FWGA());
+        RegisterFormat(new FWCA());
         
     }
 

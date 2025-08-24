@@ -1,5 +1,5 @@
 ﻿namespace _18623_Mihajlo_Dimitrijevic_Grupa4 {
-    partial class Form1 {
+    partial class MainForm {
         /// <summary>
         ///  Required designer variable.
         /// </summary>

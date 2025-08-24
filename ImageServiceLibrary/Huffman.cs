@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Models;
+using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -15,7 +16,27 @@ public static unsafe class Huffman {
 
         // Build frequency table
         Span<int> freq = stackalloc int[256];
-        for (int i = 0; i < input.Length; ++i) freq[input[i]]++;
+        if (input.Length < (1 << 20)) // < 1 MiB -> simple single-threaded count
+        {
+            for (int i = 0; i < input.Length; ++i) freq[input[i]]++;
+        }
+        else {
+            int[] shared = new int[256];
+            var ranges = Partitioner.Create(0, input.Length, 1 << 20); // 1 MiB chunks
+            Parallel.ForEach(
+                ranges,
+                () => new int[256],
+                (range, _, local) => {
+                    int s = range.Item1, e = range.Item2;
+                    for (int i = s; i < e; i++) local[input[i]]++;
+                    return local;
+                },
+                local => {
+                    for (int i = 0; i < 256; i++)
+                        if (local[i] != 0) System.Threading.Interlocked.Add(ref shared[i], local[i]);
+                });
+            for (int i = 0; i < 256; i++) freq[i] = shared[i];
+        }
 
         // Build leaves
         var nodes = new List<HuffmanNode>(256);
@@ -83,7 +104,7 @@ public static unsafe class Huffman {
 
         return (output.ToArray(), treeData.ToArray(), inputLength);
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     private static void LimitAndCanonicalize(ref Span<Code> codes) {
         Span<int> lengthCounts = stackalloc int[MaxCodeLength + 1];
 
@@ -111,7 +132,7 @@ public static unsafe class Huffman {
             }
         }
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public static void BuildCodesIterative(List<HuffmanNode> nodes, int rootIdx, ref Span<Code> codes) {
         var stack = new Stack<StackItem>(32);
         stack.Push(new StackItem(rootIdx, 0, 0));
@@ -130,12 +151,12 @@ public static unsafe class Huffman {
             if (node.Left != -1) stack.Push(new StackItem(node.Left, item.Bits << 1, nextLen));
         }
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     private static List<byte> SerializeTreeFromCodes(Span<Code> codes) {
         var (nodes, rootIdx) = BuildTreeFromCodes(codes);
         return SerializeTree(nodes, rootIdx);
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     private static (List<HuffmanNode> nodes, int rootIdx) BuildTreeFromCodes(Span<Code> codes) {
         var nodes = new List<HuffmanNode> { new HuffmanNode { Left = -1, Right = -1, IsLeaf = false } };
         int rootIdx = 0;
@@ -167,7 +188,7 @@ public static unsafe class Huffman {
 
         return (nodes, rootIdx);
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public static List<byte> SerializeTree(List<HuffmanNode> nodes, int rootIdx) {
         var outBytes = new List<byte>(nodes.Count * 2);
         var st = new Stack<int>();
@@ -191,7 +212,7 @@ public static unsafe class Huffman {
 
         return outBytes;
     }
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public static List<HuffmanNode> DeserializeToPool(byte[] treeData, out int rootIdx) {
         if (treeData == null) throw new ArgumentNullException(nameof(treeData));
         var nodes = new List<HuffmanNode>(treeData.Length);
@@ -226,7 +247,7 @@ public static unsafe class Huffman {
         return nodes;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     private static void RefillBuffer(byte[] compressed, ref int readPos, ref ulong bitBuffer, ref int bitCount) {
         while (bitCount <= 56 && readPos < compressed.Length) {
             bitBuffer |= (ulong)compressed[readPos++] << (56 - bitCount);
