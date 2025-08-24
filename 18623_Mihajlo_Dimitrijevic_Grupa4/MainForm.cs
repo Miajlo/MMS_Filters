@@ -252,24 +252,69 @@ public partial class MainForm : Form {
     }
 
     private void btnUndo_Click(object sender, EventArgs e) {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
-        if (!_stateManager.CanUndo)
-            return;
+        try {
+            if (!_stateManager.CanUndo) {
+                operationResult = Result.ERROR;
+                description = "CANNOT UNDO";
+                return;
+            }
 
-        _stateManager.Undo();
+            _stateManager.Undo();
 
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // Optionally add more details
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog(
+                "UNDO",
+                operationResult,
+                sw.Elapsed,
+                description
+            );
+            _statusManager.Enqueue(log);
+        }
     }
     //108MB
     private void btnRedo_Click(object sender, EventArgs e) {
-        if (!_stateManager.CanRedo)
-            return;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Result operationResult = Result.SUCCESS;
+        string description = "-";
 
-        _stateManager.Redo();
+        try {
+            if (!_stateManager.CanUndo) {
+                operationResult = Result.ERROR;
+                description = "CANNOT REDO";
+                return;
+            }
 
-        pbxWorkArea.Image?.Dispose();
-        pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            _stateManager.Redo();
+
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+        }
+        catch (Exception ex) {
+            operationResult = Result.ERROR;
+            description = ex.Message; // Optionally add more details
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog(
+                "REDO",
+                operationResult,
+                sw.Elapsed,
+                description
+            );
+            _statusManager.Enqueue(log);
+        }
     }
 
     private void Form1_KeyDown(object sender, KeyEventArgs e) {
