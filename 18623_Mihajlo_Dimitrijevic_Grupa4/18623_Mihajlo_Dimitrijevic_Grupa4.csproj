@@ -11,7 +11,7 @@
 	  <StripSymbols>true</StripSymbols>
 	  <InvariantGlobalization>false</InvariantGlobalization>
 	  <TieredCompilation>false</TieredCompilation>
-	  
+	  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>

@@ -10,6 +10,7 @@ public class StatusManager {
     private readonly List<OperationLog> _history = new();
     private readonly int _defaultDurationMs;
     private volatile bool _processing;
+    public bool SaveLogs { get; set; }
     private const string DEFAULT_INFO_TEXT = "CLICK FOR MORE INFORMATION";
 
     public StatusManager(Form form, int defaultDurationMs = 1000) {

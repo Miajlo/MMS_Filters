@@ -3,15 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-
-
 using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using Xunit;
 using ImageServiceLibrary; // adjust if your namespace differs
-using ImageServiceLibrary;
+
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4_TESTS;
 public class FWGATests : IDisposable {
     // temp files created by tests

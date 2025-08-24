@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using ImageServiceLibrary.Models;
+using System.Numerics;
 
 namespace ImageServiceLibrary.Operations {
     internal class Kuwahara : NonLinearOperation {
@@ -19,6 +20,18 @@ namespace ImageServiceLibrary.Operations {
 
         public override FilterType Type => FilterType.KUWAHARA;
 
+        private static readonly float[] rLum = new float[256];
+        private static readonly float[] gLum = new float[256];
+        private static readonly float[] bLum = new float[256];
+
+        static Kuwahara() {
+            for (int i = 0; i < 256; i++) {
+                rLum[i] = i * 0.2989f;
+                gLum[i] = i * 0.5870f;
+                bLum[i] = i * 0.1140f;
+            }
+        }
+
         protected override unsafe Bitmap ApplyInternal(Bitmap input) {
             if (input == null) throw new ArgumentNullException(nameof(input));
 
@@ -28,7 +41,7 @@ namespace ImageServiceLibrary.Operations {
 
             Bitmap working = input.PixelFormat == workingFmt ? input : input.Clone(rect, workingFmt);
             bool createdWorking = !ReferenceEquals(working, input);
-
+            int halfWindowSize = _windowSize >> 1;
             try {
                 int width = working.Width;
                 int height = working.Height;
@@ -40,23 +53,28 @@ namespace ImageServiceLibrary.Operations {
                 try {
                     uint* srcPtr = (uint*)srcData.Scan0.ToPointer();
                     uint* dstPtr = (uint*)dstData.Scan0.ToPointer();
-                    int srcStride = srcData.Stride / 4;
-                    int dstStride = dstData.Stride / 4;
+                    int srcStride = srcData.Stride >> 2;
+                    int dstStride = dstData.Stride >> 2;
 
                     // EXTREME parallel processing - one thread per CPU core, minimal overhead
+
+
                     int coreCount = Environment.ProcessorCount;
                     int rowsPerCore = height / coreCount;
                     int remainder = height % coreCount;
 
-                    Parallel.For(0, coreCount, new ParallelOptions {
-                        MaxDegreeOfParallelism = coreCount
-                    }, coreIndex => {
-                        int startY = coreIndex * rowsPerCore;
-                        int endY = startY + rowsPerCore;
-                        if (coreIndex == coreCount - 1) endY += remainder; // Last core handles remainder
+                    int[] startYs = new int[coreCount];
+                    int[] endYs = new int[coreCount];
 
-                        ProcessCoreNuclear(srcPtr, dstPtr, width, height, _windowSize,
-                                         startY, endY, srcStride, dstStride);
+                    for (int i = 0; i < coreCount; i++) {
+                        startYs[i] = i * rowsPerCore;
+                        endYs[i] = startYs[i] + rowsPerCore;
+                    }
+                    endYs[coreCount - 1] += remainder; // last core handles remainder
+
+                    Parallel.For(0, coreCount, new ParallelOptions { MaxDegreeOfParallelism = coreCount }, coreIndex => {
+                        ProcessCoreNuclear(srcPtr, dstPtr, width, height, halfWindowSize,
+                                           startYs[coreIndex], endYs[coreIndex], srcStride, dstStride);
                     });
                 }
                 finally {
@@ -79,57 +97,51 @@ namespace ImageServiceLibrary.Operations {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void ProcessCoreNuclear(uint* srcPtr, uint* dstPtr, int width, int height, int windowSize,
+        private unsafe void ProcessCoreNuclear(uint* srcPtr, uint* dstPtr, int width, int height, int half,
                                              int startY, int endY, int srcStride, int dstStride) {
-            int half = windowSize / 2;
 
             // Pre-compute ALL possible luminance values (256^3 is too much, so use LUT approach)
-            var rLum = stackalloc float[256];
-            var gLum = stackalloc float[256];
-            var bLum = stackalloc float[256];
+  
 
-            for (int i = 0; i < 256; i++) {
-                rLum[i] = i * 0.2989f;
-                gLum[i] = i * 0.5870f;
-                bLum[i] = i * 0.1140f;
-            }
-
+            uint* srcBase = srcPtr + startY * srcStride;
+            uint* dstRow = dstPtr + startY * dstStride;
+            int vectorWidth = 8;
+            int vectorEnd = width - (width % vectorWidth);
             // Process rows with maximum cache efficiency
             for (int y = startY; y < endY; y++) {
-                uint* srcBase = srcPtr + y * srcStride;
-                uint* dstRow = dstPtr + y * dstStride;
 
                 // Process 8 pixels at once when possible using AVX2
                 int x = 0;
-                int vectorWidth = 8;
-                int vectorEnd = width - (width % vectorWidth);
+               
 
                 // SIMD processing for bulk pixels
                 for (; x < vectorEnd; x += vectorWidth) {
-                    ProcessPixelGroupAVX(srcPtr, dstRow, x, y, width, height, half, srcStride, rLum, gLum, bLum, vectorWidth);
+                    ProcessPixelGroupAVX(srcPtr, dstRow, x, y, width, height, half, srcStride, vectorWidth);
                 }
 
                 // Handle remaining pixels
                 for (; x < width; x++) {
-                    ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride, rLum, gLum, bLum);
+                    ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride);
                 }
+                srcBase += srcStride;
+                dstRow += dstStride;
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
         private unsafe void ProcessPixelGroupAVX(uint* srcPtr, uint* dstRow, int startX, int y, int width, int height,
-                                                int half, int srcStride, float* rLum, float* gLum, float* bLum, int count) {
+                                                int half, int srcStride, int count) {
             // Process multiple pixels in parallel - each gets its own quadrant evaluation
             for (int i = 0; i < count; i++) {
                 int x = startX + i;
                 if (x >= width) break;
-                ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride, rLum, gLum, bLum);
+                ProcessSinglePixelNuclear(srcPtr, dstRow, x, y, width, height, half, srcStride);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
         private unsafe void ProcessSinglePixelNuclear(uint* srcPtr, uint* dstRow, int x, int y, int width, int height,
-                                                     int half, int srcStride, float* rLum, float* gLum, float* bLum) {
+                                                     int half, int srcStride) {
             // Ultra-compact quadrant bounds calculation (no safety checks for max speed)
             int x1 = x - half; if (x1 < 0) x1 = 0;
             int y1 = y - half; if (y1 < 0) y1 = 0;
@@ -140,10 +152,10 @@ namespace ImageServiceLibrary.Operations {
             uint bestPixel = 0;
 
             // Evaluate 4 quadrants with extreme optimization
-            EvalQuadNuclear(srcPtr, x1, y1, x, y, srcStride, rLum, gLum, bLum, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x, y1, x2, y, srcStride, rLum, gLum, bLum, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x1, y, x, y2, srcStride, rLum, gLum, bLum, ref minVar, ref bestPixel);
-            EvalQuadNuclear(srcPtr, x, y, x2, y2, srcStride, rLum, gLum, bLum, ref minVar, ref bestPixel);
+            EvalQuadNuclear(srcPtr, x1, y1, x, y, srcStride, ref minVar, ref bestPixel);
+            EvalQuadNuclear(srcPtr, x, y1, x2, y, srcStride, ref minVar, ref bestPixel);
+            EvalQuadNuclear(srcPtr, x1, y, x, y2, srcStride, ref minVar, ref bestPixel);
+            EvalQuadNuclear(srcPtr, x, y, x2, y2, srcStride, ref minVar, ref bestPixel);
 
             // Preserve alpha and write result
             uint originalAlpha = srcPtr[y * srcStride + x] & 0xFF000000u;
@@ -152,7 +164,7 @@ namespace ImageServiceLibrary.Operations {
 
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
         private unsafe void EvalQuadNuclear(uint* srcPtr, int x1, int y1, int x2, int y2, int srcStride,
-                                          float* rLum, float* gLum, float* bLum,
+                                          
                                           ref float minVar, ref uint bestPixel) {
             // EXTREME: Skip all validation for maximum speed
 
@@ -170,64 +182,44 @@ namespace ImageServiceLibrary.Operations {
 
             uint* basePtr = srcPtr + y1 * srcStride + x1;
 
-            // Completely unrolled processing - handle small quadrants as special cases
-            if (totalPixels <= 16) {
-                // Ultra-optimized small quadrant processing
-                for (int i = 0; i < height; i++) {
-                    uint* rowPtr = basePtr + i * srcStride;
+            uint* rowPtr = basePtr;
+            int vectorWidth = Vector<uint>.Count; // typically 4 or 8 depending on CPU
 
-                    // Process entire row in one go - unroll for small widths
-                    switch (width) {
-                        case 1:
-                            ProcessPixelFast(rowPtr[0], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            break;
-                        case 2:
-                            ProcessPixelFast(rowPtr[0], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[1], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            break;
-                        case 3:
-                            ProcessPixelFast(rowPtr[0], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[1], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[2], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            break;
-                        case 4:
-                            ProcessPixelFast(rowPtr[0], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[1], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[2], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            ProcessPixelFast(rowPtr[3], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            break;
-                        default:
-                            // Fallback for other small sizes
-                            for (int x = 0; x < width; x++) {
-                                ProcessPixelFast(rowPtr[x], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                            }
-                            break;
-                    }
+            for (int i = 0; i < height; i++) {
+                int x = 0;
+                Span<uint> rowSpan = new Span<uint>(rowPtr, width);
+                // Vectorized processing
+                for (; x <= width - vectorWidth; x += vectorWidth) {
+                    var pixelsVec = new Vector<uint>(rowSpan.Slice(x, vectorWidth)); // load multiple pixels
+
+                    // Extract R, G, B channels
+                    var rVec = Vector.AsVectorSingle((pixelsVec >> 16) & new Vector<uint>(0xFF));
+                    var gVec = Vector.AsVectorSingle((pixelsVec >> 8) & new Vector<uint>(0xFF));
+                    var bVec = Vector.AsVectorSingle(pixelsVec & new Vector<uint>(0xFF));
+
+                    // Compute luminance directly using weighted sum
+                    var lVec = rVec * 0.2989f + gVec * 0.5870f + bVec * 0.1140f;
+
+                    // Accumulate sums
+                    sumR += Vector.Sum(rVec);
+                    sumG += Vector.Sum(gVec);
+                    sumB += Vector.Sum(bVec);
+                    sumL += Vector.Sum(lVec);
+                    sumL2 += Vector.Sum(lVec * lVec);
                 }
-            }
-            else {
-                // Large quadrant processing with maximum optimization
-                for (int i = 0; i < height; i++) {
-                    uint* rowPtr = basePtr + i * srcStride;
 
-                    // Process 8 pixels at once for maximum throughput
-                    int x = 0;
-                    for (; x <= width - 8; x += 8) {
-                        ProcessPixelFast(rowPtr[x], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+1], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+2], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+3], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+4], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+5], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+6], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                        ProcessPixelFast(rowPtr[x+7], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                    }
-
-                    // Handle remainder
-                    for (; x < width; x++) {
-                        ProcessPixelFast(rowPtr[x], rLum, gLum, bLum, ref sumR, ref sumG, ref sumB, ref sumL, ref sumL2);
-                    }
+                // Handle remaining pixels
+                for (; x < width; x++) {
+                    uint pixel = rowPtr[x];
+                    uint r = (pixel >> 16) & 0xFF;
+                    uint g = (pixel >> 8) & 0xFF;
+                    uint b = pixel & 0xFF;
+                    float l = r * 0.2989f + g * 0.5870f + b * 0.1140f;
+                    sumR += r; sumG += g; sumB += b;
+                    sumL += l; sumL2 += l * l;
                 }
+
+                rowPtr += srcStride;
             }
 
             float meanL = sumL * invCount;
@@ -247,26 +239,6 @@ namespace ImageServiceLibrary.Operations {
 
                 bestPixel = (r << 16) | (g << 8) | b;
             }
-        }
-
-         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        private unsafe void ProcessPixelFast(uint pixel, float* rLum, float* gLum, float* bLum,
-                                           ref float sumR, ref float sumG, ref float sumB,
-                                           ref float sumL, ref float sumL2) {
-            // Extract RGB using bit shifts (fastest possible)
-            uint r = (pixel >> 16) & 0xFF;
-            uint g = (pixel >> 8) & 0xFF;
-            uint b = pixel & 0xFF;
-
-            // Calculate luminance using pre-computed LUT
-            float l = rLum[r] + gLum[g] + bLum[b];
-
-            // Accumulate all values
-            sumR += r;
-            sumG += g;
-            sumB += b;
-            sumL += l;
-            sumL2 += l * l;
         }
     }
 }
