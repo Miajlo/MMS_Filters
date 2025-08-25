@@ -86,4 +86,29 @@ public static class NativeCopy {
         // Convert from any other format to requested 32bpp
         return src.Clone(rect, fmt);
     }
+
+    private static unsafe void FastMemcpyPerRow(byte* srcBase, int srcStride, byte* dstBase, int dstStride, int height, int bytesPerRow) {
+        for (int y = 0; y < height; y++) {
+            byte* s = srcBase + y * srcStride;
+            byte* d = dstBase + y * dstStride;
+            Buffer.MemoryCopy(s, d, bytesPerRow, bytesPerRow);
+        }
+    }
+
+    // Put Convert24To32 somewhere in the class (your function)
+    public static unsafe void Convert24To32(byte* srcBase, int srcStride, byte* dstBase, int dstStride, int width, int height) {
+        for (int y = 0; y < height; y++) {
+            byte* s = srcBase + y * srcStride;
+            byte* d = dstBase + y * dstStride;
+            for (int x = 0; x < width; x++) {
+                // src B G R
+                d[0] = s[0]; // B
+                d[1] = s[1]; // G
+                d[2] = s[2]; // R
+                d[3] = 255;  // A
+                s += 3; d += 4;
+            }
+        }
+    }
+
 }

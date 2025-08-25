@@ -52,8 +52,8 @@ public sealed class Sharpen : NonLinearOperation {
             // L1: 32KB data cache per core
             // L2: 256KB per core  
             // L3: 8MB shared
-            int tileHeight = 24;  // Increased slightly for better L2 utilization
-            int tileWidth = 80;   // Better balance for cache lines
+            int tileHeight = 64;  // Increased slightly for better L2 utilization
+            int tileWidth = 128;   // Better balance for cache lines
 
             int effectiveHeight = height - 2 * radius;
             int effectiveWidth = width - 2 * radius;

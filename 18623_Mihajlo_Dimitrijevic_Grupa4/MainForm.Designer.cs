@@ -33,6 +33,7 @@
             btnSaveAs = new Button();
             btnOpenFile = new Button();
             btnContrast = new Button();
+            btnOptions = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -144,11 +145,22 @@
             btnContrast.UseVisualStyleBackColor = true;
             btnContrast.Click += btnContrast_Click;
             // 
-            // Form1
+            // btnOptions
+            // 
+            btnOptions.Location = new Point(591, 10);
+            btnOptions.Name = "btnOptions";
+            btnOptions.Size = new Size(94, 29);
+            btnOptions.TabIndex = 10;
+            btnOptions.Text = "Options....";
+            btnOptions.UseVisualStyleBackColor = true;
+            btnOptions.Click += btnOptions_Click;
+            // 
+            // MainForm
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(733, 438);
+            Controls.Add(btnOptions);
             Controls.Add(btnContrast);
             Controls.Add(btnOpenFile);
             Controls.Add(btnSaveAs);
@@ -159,7 +171,7 @@
             Controls.Add(btnPixelate);
             Controls.Add(btnSharpen);
             Controls.Add(pbxWorkArea);
-            Name = "Form1";
+            Name = "MainForm";
             Text = "Form1";
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).EndInit();
             ResumeLayout(false);
@@ -177,5 +189,6 @@
         private Button btnSaveAs;
         private Button btnOpenFile;
         private Button btnContrast;
+        private Button btnOptions;
     }
 }

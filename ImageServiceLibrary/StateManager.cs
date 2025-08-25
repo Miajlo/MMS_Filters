@@ -142,7 +142,7 @@ public class StateManager : IDisposable {
         ExecuteOperation(kuwaharaOperation);
     }
 
-    public void ExecuteContrast(float contrastFactor = 0.7f) {
+    public void ExecuteContrast(float contrastFactor = -0.7f) {
         Contrast contrastOperation = new(CurrentImage, contrastFactor);
         ExecuteOperation(contrastOperation);
     }

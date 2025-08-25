@@ -20,7 +20,7 @@ public partial class MainForm : Form {
         _statusManager = new(this);
 
 
-    }    
+    }
 
     private void EmptyWorkspaceHandler(object sender, PaintEventArgs e) {
         var pb = (PictureBox)sender;
@@ -189,7 +189,7 @@ public partial class MainForm : Form {
             }
 
             _stateManager.ExecutePixelate();
-             sw.Stop();
+            sw.Stop();
             // Update picture box
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
@@ -290,7 +290,7 @@ public partial class MainForm : Form {
         string description = "-";
 
         try {
-            if (!_stateManager.CanUndo) {
+            if (!_stateManager.CanRedo) {
                 operationResult = Result.ERROR;
                 description = "CANNOT REDO";
                 return;
@@ -346,7 +346,7 @@ public partial class MainForm : Form {
         string description = "-";
 
         try {
-            if(!_stateManager.ImageLoaded) {
+            if (!_stateManager.ImageLoaded) {
                 operationResult = Result.ERROR;
                 description = "IMAGE NOT LOADED";
                 return;
@@ -435,7 +435,7 @@ public partial class MainForm : Form {
                 return; // skip execution
             }
 
-            _stateManager.ExecutePixelate();
+            _stateManager.ExecuteContrast();
 
             // Update picture box
             pbxWorkArea.Image?.Dispose();
@@ -456,8 +456,8 @@ public partial class MainForm : Form {
         }
     }
 
+    private void btnOptions_Click(object sender, EventArgs e) {
 
-
-
+    }
 }
 
