@@ -127,7 +127,7 @@ public partial class MainForm : Form {
             _stateManager.LoadImage(filePath);
 
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
 
             btnUndo.Enabled = _stateManager.CanUndo;
             btnRedo.Enabled = _stateManager.CanRedo;
@@ -159,7 +159,7 @@ public partial class MainForm : Form {
 
             // Update picture box
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -192,7 +192,7 @@ public partial class MainForm : Form {
             sw.Stop();
             // Update picture box
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -226,7 +226,7 @@ public partial class MainForm : Form {
 
             // Update picture box
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -266,7 +266,7 @@ public partial class MainForm : Form {
             _stateManager.Undo();
 
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -299,7 +299,7 @@ public partial class MainForm : Form {
             _stateManager.Redo();
 
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -439,7 +439,7 @@ public partial class MainForm : Form {
 
             // Update picture box
             pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = new Bitmap(_stateManager.CurrentImage);
+            pbxWorkArea.Image = _stateManager.CurrentImage;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
