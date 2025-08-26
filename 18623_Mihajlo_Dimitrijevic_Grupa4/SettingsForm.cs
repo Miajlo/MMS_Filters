@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4 {
-    public partial class OptionsFrom : Form {
-        public OptionsFrom() {
+    public partial class SettingsForm : Form {
+        public SettingsForm() {
             InitializeComponent();
         }
     }

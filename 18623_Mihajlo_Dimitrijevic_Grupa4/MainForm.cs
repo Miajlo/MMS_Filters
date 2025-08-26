@@ -457,7 +457,8 @@ public partial class MainForm : Form {
     }
 
     private void btnOptions_Click(object sender, EventArgs e) {
-
+        using var optionsForm = new SettingsForm();
+        optionsForm.ShowDialog();
     }
 }
 

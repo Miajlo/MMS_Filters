@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using ImageServiceLibrary.Models;
 
-namespace ImageServiceLibrary.Operations; 
+namespace ImageServiceLibrary.Operations;
 internal class Kuwahara : NonLinearOperation {
     private readonly int _windowSize;
 
@@ -56,16 +56,374 @@ internal class Kuwahara : NonLinearOperation {
                 byte* dstPtr = (byte*)dstData.Scan0.ToPointer();
                 int stride = srcData.Stride;
 
-                // NUCLEAR: Process multiple rows per thread for cache efficiency
-                int threadCount = Environment.ProcessorCount;
-                int rowsPerThread = height / threadCount;
+                // Precompute minX/maxX per column once
+                int[] minXs = new int[width];
+                int[] maxXs = new int[width];
+                for (int x = 0; x < width; x++) {
+                    minXs[x] = Math.Max(0, x - halfWindow);
+                    maxXs[x] = Math.Min(width - 1, x + halfWindow);
+                }
 
-                Parallel.For(0, threadCount, threadId => {
-                    int startY = threadId * rowsPerThread;
-                    int endY = (threadId == threadCount - 1) ? height : startY + rowsPerThread;
+                // HYBRID DECISION: for small windows use original direct-sum (cache-friendly),
+                // for larger windows use integral images.
+                const int WINDOW_THRESHOLD = 9; // tune this; 7..11 are good starting points
 
-                    ProcessRowsUltimate(srcPtr, dstPtr, startY, endY, width, height, halfWindow, stride);
-                });
+                if (_windowSize <= WINDOW_THRESHOLD) {
+                    // SMALL WINDOW: direct sum (your original approach, tight and unsafe)
+                    int threadCount = Environment.ProcessorCount;
+                    int rowsPerThread = Math.Max(1, height / threadCount);
+                    Parallel.For(0, threadCount, threadId => {
+                        int startY = threadId * rowsPerThread;
+                        int endY = (threadId == threadCount - 1) ? height : startY + rowsPerThread;
+
+                        int startStride = startY * stride;
+                        byte* srcRow = srcPtr + startStride;
+                        byte* dstRow = dstPtr + startStride;
+
+                        for (int y = startY; y < endY; y++) {
+                            int minY = Math.Max(0, y - halfWindow);
+                            int maxY = Math.Min(height - 1, y + halfWindow);
+
+                            for (int x = 0; x < width; x++) {
+                                byte alpha = srcRow[(x << 2) + 3];
+
+                                int minX = minXs[x];
+                                int maxX = maxXs[x];
+                                int midX = (minX + maxX) >> 1;
+                                int midY = (minY + maxY) >> 1;
+
+                                int bestQuadrant = 0;
+                                long minVariance = long.MaxValue;
+
+                                // compute variance for each quadrant by scanning (small windows -> fast)
+                                // Quadrant 0
+                                if (minX <= midX && minY <= midY) {
+                                    int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + minY * stride;
+                                    for (int py = minY; py <= midY; py++) {
+                                        byte* pixelPtr = rowPtr + (minX << 2);
+                                        for (int px = minX; px <= midX; px++) {
+                                            byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
+                                            sumL += lum; sumL2 += (long)lum * lum; count++;
+                                            pixelPtr += 4;
+                                        }
+                                        rowPtr += stride;
+                                    }
+                                    if (count > 1) {
+                                        long varNum = sumL2 * count - sumL * sumL;
+                                        if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 0; }
+                                    }
+                                }
+
+                                // Quadrant 1
+                                if (midX + 1 <= maxX && minY <= midY) {
+                                    int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + minY * stride;
+                                    for (int py = minY; py <= midY; py++) {
+                                        byte* pixelPtr = rowPtr + ((midX + 1) << 2);
+                                        for (int px = midX + 1; px <= maxX; px++) {
+                                            byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
+                                            sumL += lum; sumL2 += (long)lum * lum; count++;
+                                            pixelPtr += 4;
+                                        }
+                                        rowPtr += stride;
+                                    }
+                                    if (count > 1) {
+                                        long varNum = sumL2 * count - sumL * sumL;
+                                        if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 1; }
+                                    }
+                                }
+
+                                // Quadrant 2
+                                if (minX <= midX && midY + 1 <= maxY) {
+                                    int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + (midY + 1) * stride;
+                                    for (int py = midY + 1; py <= maxY; py++) {
+                                        byte* pixelPtr = rowPtr + (minX << 2);
+                                        for (int px = minX; px <= midX; px++) {
+                                            byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
+                                            sumL += lum; sumL2 += (long)lum * lum; count++;
+                                            pixelPtr += 4;
+                                        }
+                                        rowPtr += stride;
+                                    }
+                                    if (count > 1) {
+                                        long varNum = sumL2 * count - sumL * sumL;
+                                        if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 2; }
+                                    }
+                                }
+
+                                // Quadrant 3
+                                if (midX + 1 <= maxX && midY + 1 <= maxY) {
+                                    int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + (midY + 1) * stride;
+                                    for (int py = midY + 1; py <= maxY; py++) {
+                                        byte* pixelPtr = rowPtr + ((midX + 1) << 2);
+                                        for (int px = midX + 1; px <= maxX; px++) {
+                                            byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
+                                            sumL += lum; sumL2 += (long)lum * lum; count++;
+                                            pixelPtr += 4;
+                                        }
+                                        rowPtr += stride;
+                                    }
+                                    if (count > 1) {
+                                        long varNum = sumL2 * count - sumL * sumL;
+                                        if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 3; }
+                                    }
+                                }
+
+                                // Compute average color of chosen quadrant by scanning (small windows)
+                                int qMinX, qMaxX, qMinY, qMaxY;
+                                switch (bestQuadrant) {
+                                    case 0: qMinX = minX; qMaxX = midX; qMinY = minY; qMaxY = midY; break;
+                                    case 1: qMinX = midX + 1; qMaxX = maxX; qMinY = minY; qMaxY = midY; break;
+                                    case 2: qMinX = minX; qMaxX = midX; qMinY = midY + 1; qMaxY = maxY; break;
+                                    default: qMinX = midX + 1; qMaxX = maxX; qMinY = midY + 1; qMaxY = maxY; break;
+                                }
+
+                                if (qMinX > qMaxX || qMinY > qMaxY) {
+                                    byte* srcPixel = srcPtr + (minY + ((maxY - minY) >> 1)) * stride + ((minX + ((maxX - minX) >> 1)) << 2);
+                                    byte* dstPixel1 = dstRow + (x << 2);
+                                    dstPixel1[0] = srcPixel[0];
+                                    dstPixel1[1] = srcPixel[1];
+                                    dstPixel1[2] = srcPixel[2];
+                                    dstPixel1[3] = alpha;
+                                }
+                                else {
+                                    int sumR = 0, sumG = 0, sumB = 0, count = 0;
+                                    byte* rowPtr = srcPtr + qMinY * stride;
+                                    for (int py = qMinY; py <= qMaxY; py++) {
+                                        byte* pixelPtr = rowPtr + (qMinX << 2);
+                                        for (int px = qMinX; px <= qMaxX; px++) {
+                                            sumB += pixelPtr[0];
+                                            sumG += pixelPtr[1];
+                                            sumR += pixelPtr[2];
+                                            count++;
+                                            pixelPtr += 4;
+                                        }
+                                        rowPtr += stride;
+                                    }
+                                    byte* dstPixel = dstRow + (x << 2);
+                                    dstPixel[0] = (byte)(sumB / count);
+                                    dstPixel[1] = (byte)(sumG / count);
+                                    dstPixel[2] = (byte)(sumR / count);
+                                    dstPixel[3] = alpha;
+                                }
+                            } // x
+
+                            srcRow += stride;
+                            dstRow += stride;
+                        } // y
+                    }); // Parallel.For - small windows
+                }
+                else {
+                    // LARGE WINDOW: integral images (inline rectangle sums, minimized overhead)
+
+                    int pWidth = width + 1;
+                    int pHeight = height + 1;
+                    long areaSize = (long)pWidth * pHeight;
+
+                    // Use long[] to avoid overflow for large images. If you know image bounds small, int[] is faster.
+                    long[] sumR = new long[areaSize];
+                    long[] sumG = new long[areaSize];
+                    long[] sumB = new long[areaSize];
+                    long[] sumL = new long[areaSize];
+                    long[] sumL2 = new long[areaSize];
+
+                    // Build integral images
+                    for (int y = 1; y <= height; y++) {
+                        byte* rowPtr = srcPtr + (y - 1) * stride;
+                        int baseIdx = y * pWidth;
+                        int baseIdxAbove = (y - 1) * pWidth;
+                        for (int x = 1; x <= width; x++) {
+                            int px = x - 1;
+                            byte b = rowPtr[(px << 2) + 0];
+                            byte g = rowPtr[(px << 2) + 1];
+                            byte r = rowPtr[(px << 2) + 2];
+                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
+                            long lum2 = (long)lum * lum;
+
+                            int idx = baseIdx + x;
+                            int idxLeft = idx - 1;
+                            int idxAbove = baseIdxAbove + x;
+                            int idxAboveLeft = idxAbove - 1;
+
+                            sumR[idx] = sumR[idxAbove] + sumR[idxLeft] - sumR[idxAboveLeft] + r;
+                            sumG[idx] = sumG[idxAbove] + sumG[idxLeft] - sumG[idxAboveLeft] + g;
+                            sumB[idx] = sumB[idxAbove] + sumB[idxLeft] - sumB[idxAboveLeft] + b;
+                            sumL[idx] = sumL[idxAbove] + sumL[idxLeft] - sumL[idxAboveLeft] + lum;
+                            sumL2[idx] = sumL2[idxAbove] + sumL2[idxLeft] - sumL2[idxAboveLeft] + lum2;
+                        }
+                    }
+
+                    // Local references for faster access
+                    var localSumR = sumR; var localSumG = sumG; var localSumB = sumB;
+                    var localSumL = sumL; var localSumL2 = sumL2;
+                    int pw = pWidth;
+
+                    // Partitioned parallel loop
+                    var range = System.Collections.Concurrent.Partitioner.Create(0, height);
+                    Parallel.ForEach(range, (rangeChunk) => {
+                        int startY = rangeChunk.Item1;
+                        int endY = rangeChunk.Item2;
+
+                        int startStride = startY * stride;
+                        byte* srcRow = srcPtr + startStride;
+                        byte* dstRow = dstPtr + startStride;
+
+                        for (int y = startY; y < endY; y++) {
+                            int minY = Math.Max(0, y - halfWindow);
+                            int maxY = Math.Min(height - 1, y + halfWindow);
+
+                            for (int x = 0; x < width; x++) {
+                                byte alpha = srcRow[(x << 2) + 3];
+
+                                int minX = minXs[x];
+                                int maxX = maxXs[x];
+                                int midX = (minX + maxX) >> 1;
+                                int midY = (minY + maxY) >> 1;
+
+                                int bestQuadrant = 0;
+                                long minVariance = long.MaxValue;
+
+                                // assume pw, localSumL, localSumL2 already defined in outer scope
+                                // compute common values once per pixel:
+                                int leftX1 = minX;
+                                int leftX2 = midX;
+                                int rightX1 = midX + 1;
+                                int rightX2 = maxX;
+
+                                int topY1 = minY;
+                                int topY2 = midY;
+                                int botY1 = midY + 1;
+                                int botY2 = maxY;
+
+                                // widths / heights (may be 0 or negative at edges — we'll guard with Max)
+                                int leftW = leftX2  - leftX1  + 1;
+                                int rightW = rightX2 - rightX1 + 1;
+                                int topH = topY2   - topY1   + 1;
+                                int botH = botY2   - botY1   + 1;
+
+                                // counts for the 4 quadrants
+                                int q0count = Math.Max(0, leftW) * Math.Max(0, topH);   // top-left
+                                int q1count = Math.Max(0, rightW) * Math.Max(0, topH);  // top-right
+                                int q2count = Math.Max(0, leftW) * Math.Max(0, botH);   // bottom-left
+                                int q3count = Math.Max(0, rightW) * Math.Max(0, botH);  // bottom-right
+
+                                // Precompute row-base terms for prefix indices
+                                int topRowA = (topY2 + 1) * pw; // used as "y2+1" row base for top
+                                int topRowB = (topY1)     * pw; // used as "y1" row base for top
+                                int botRowA = (botY2 + 1) * pw; // used as "y2+1" row base for bottom
+                                int botRowB = (botY1)     * pw; // used as "y1" row base for bottom
+
+                                // Precompute column offsets (x1 and x2+1) only once
+                                int left_col_x1 = leftX1;        // this will be used as + x1
+                                int left_col_x2p = leftX2 + 1;   // used for x2+1
+                                int right_col_x1 = rightX1;      // x1 for right
+                                int right_col_x2p = rightX2 + 1; // x2+1 for right
+
+                                // Local array aliases to help the JIT
+                                var L = localSumL;
+                                var L2 = localSumL2;
+
+                                // --- Quadrant 0: top-left ---
+                                if (q0count > 1 && leftW > 0 && topH > 0) {
+                                    int A = topRowA + left_col_x2p; // (y2+1, x2+1)
+                                    int B = topRowB + left_col_x2p; // (y1,   x2+1)
+                                    int C = topRowA + left_col_x1;  // (y2+1, x1)
+                                    int D = topRowB + left_col_x1;  // (y1,   x1)
+                                    long sL = L[A] - L[B] - L[C] + L[D];
+                                    long sL2 = L2[A] - L2[B] - L2[C] + L2[D];
+                                    long varNum = sL2 * (long)q0count - sL * sL;
+                                    if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 0; }
+                                }
+
+                                // --- Quadrant 1: top-right ---
+                                if (q1count > 1 && rightW > 0 && topH > 0) {
+                                    int A = topRowA + right_col_x2p;
+                                    int B = topRowB + right_col_x2p;
+                                    int C = topRowA + right_col_x1;
+                                    int D = topRowB + right_col_x1;
+                                    long sL = L[A] - L[B] - L[C] + L[D];
+                                    long sL2 = L2[A] - L2[B] - L2[C] + L2[D];
+                                    long varNum = sL2 * (long)q1count - sL * sL;
+                                    if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 1; }
+                                }
+
+                                // --- Quadrant 2: bottom-left ---
+                                if (q2count > 1 && leftW > 0 && botH > 0) {
+                                    int A = botRowA + left_col_x2p;
+                                    int B = botRowB + left_col_x2p;
+                                    int C = botRowA + left_col_x1;
+                                    int D = botRowB + left_col_x1;
+                                    long sL = L[A] - L[B] - L[C] + L[D];
+                                    long sL2 = L2[A] - L2[B] - L2[C] + L2[D];
+                                    long varNum = sL2 * (long)q2count - sL * sL;
+                                    if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 2; }
+                                }
+
+                                // --- Quadrant 3: bottom-right ---
+                                if (q3count > 1 && rightW > 0 && botH > 0) {
+                                    int A = botRowA + right_col_x2p;
+                                    int B = botRowB + right_col_x2p;
+                                    int C = botRowA + right_col_x1;
+                                    int D = botRowB + right_col_x1;
+                                    long sL = L[A] - L[B] - L[C] + L[D];
+                                    long sL2 = L2[A] - L2[B] - L2[C] + L2[D];
+                                    long varNum = sL2 * (long)q3count - sL * sL;
+                                    if (varNum < minVariance) { minVariance = varNum; bestQuadrant = 3; }
+                                }
+
+
+                                int qMinX, qMaxX, qMinY, qMaxY;
+                                switch (bestQuadrant) {
+                                    case 0: qMinX = minX; qMaxX = midX; qMinY = minY; qMaxY = midY; break;
+                                    case 1: qMinX = midX + 1; qMaxX = maxX; qMinY = minY; qMaxY = midY; break;
+                                    case 2: qMinX = minX; qMaxX = midX; qMinY = midY + 1; qMaxY = maxY; break;
+                                    default: qMinX = midX + 1; qMaxX = maxX; qMinY = midY + 1; qMaxY = maxY; break;
+                                }
+
+                                if (qMinX > qMaxX || qMinY > qMaxY) {
+                                    byte* srcPixel = srcPtr + (minY + ((maxY - minY) >> 1)) * stride + ((minX + ((maxX - minX) >> 1)) << 2);
+                                    byte* dstPixel1 = dstRow + (x << 2);
+                                    dstPixel1[0] = srcPixel[0];
+                                    dstPixel1[1] = srcPixel[1];
+                                    dstPixel1[2] = srcPixel[2];
+                                    dstPixel1[3] = alpha;
+                                }
+                                else {
+                                    int x1 = qMinX, y1 = qMinY, x2 = qMaxX, y2 = qMaxY;
+                                    int A = (y2 + 1) * pw + (x2 + 1);
+                                    int B = (y1)     * pw + (x2 + 1);
+                                    int C = (y2 + 1) * pw + (x1);
+                                    int D = (y1)     * pw + (x1);
+
+                                    long sR = localSumR[A] - localSumR[B] - localSumR[C] + localSumR[D];
+                                    long sG = localSumG[A] - localSumG[B] - localSumG[C] + localSumG[D];
+                                    long sB = localSumB[A] - localSumB[B] - localSumB[C] + localSumB[D];
+
+                                    int qCount = (x2 - x1 + 1) * (y2 - y1 + 1);
+                                    byte outB = (byte)(sB / qCount);
+                                    byte outG = (byte)(sG / qCount);
+                                    byte outR = (byte)(sR / qCount);
+
+                                    byte* dstPixel = dstRow + (x << 2);
+                                    dstPixel[0] = outB;
+                                    dstPixel[1] = outG;
+                                    dstPixel[2] = outR;
+                                    dstPixel[3] = alpha;
+                                }
+                            } // x
+
+                            srcRow += stride;
+                            dstRow += stride;
+                        } // y
+                    }); // Parallel.ForEach (integral)
+                } // hybrid if
             }
             finally {
                 working.UnlockBits(srcData);
@@ -86,163 +444,4 @@ internal class Kuwahara : NonLinearOperation {
         }
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    private unsafe void ProcessRowsUltimate(byte* srcPtr, byte* dstPtr, int startY, int endY,
-                                           int width, int height, int halfWindow, int stride) {
-
-        // Pre-calculate window bounds to avoid repeated calculations
-        int* minXs = stackalloc int[width];
-        int* maxXs = stackalloc int[width];
-
-        for (int x = 0; x < width; x++) {
-            minXs[x] = Math.Max(0, x - halfWindow);
-            maxXs[x] = Math.Min(width - 1, x + halfWindow);
-        }
-
-        int startStride = startY * stride;
-
-        byte* srcRow = srcPtr + startStride;
-        byte* dstRow = dstPtr + startStride;
-
-        for (int y = startY; y < endY; y++) {
-            int minY = Math.Max(0, y - halfWindow);
-            int maxY = Math.Min(height - 1, y + halfWindow);
-
-            
-
-            for (int x = 0; x < width; x++) {
-                ProcessPixelNuclear(srcPtr, srcRow, dstRow, x, y, minXs[x], maxXs[x],
-                                   minY, maxY, stride);
-            }
-
-            srcRow += stride;
-            dstRow += stride;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    private unsafe void ProcessPixelNuclear(byte* srcBase, byte* srcRow, byte* dstRow,
-                                           int x, int y, int minX, int maxX, int minY, int maxY, int stride) {
-
-        // Preserve alpha
-        byte alpha = srcRow[(x << 2) + 3];
-
-        int bestQuadrant = 0;
-        int minVariance = int.MaxValue;
-
-        // UNROLLED quadrant evaluation for maximum speed
-        int midX = (minX + maxX) >> 1;
-        int midY = (minY + maxY) >> 1;
-
-        // Quadrant 0: Top-left
-        int var0 = CalculateVarianceNuclear(srcBase, minX, minY, midX, midY, stride);
-        if (var0 < minVariance) { minVariance = var0; bestQuadrant = 0; }
-
-        // Quadrant 1: Top-right
-        int var1 = CalculateVarianceNuclear(srcBase, midX + 1, minY, maxX, midY, stride);
-        if (var1 < minVariance) { minVariance = var1; bestQuadrant = 1; }
-
-        // Quadrant 2: Bottom-left
-        int var2 = CalculateVarianceNuclear(srcBase, minX, midY + 1, midX, maxY, stride);
-        if (var2 < minVariance) { minVariance = var2; bestQuadrant = 2; }
-
-        // Quadrant 3: Bottom-right
-        int var3 = CalculateVarianceNuclear(srcBase, midX + 1, midY + 1, maxX, maxY, stride);
-        if (var3 < minVariance) { minVariance = var3; bestQuadrant = 3; }
-
-        // Get average color from best quadrant
-        GetQuadrantColorNuclear(srcBase, minX, minY, maxX, maxY, bestQuadrant, stride, dstRow, x, alpha);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    private unsafe int CalculateVarianceNuclear(byte* srcPtr, int minX, int minY, int maxX, int maxY, int stride) {
-        if (minX > maxX || minY > maxY) return int.MaxValue;
-
-        int count = 0;
-        int sumL = 0;
-        int sumL2 = 0;
-
-        byte* rowPtr = srcPtr + minY * stride;
-
-        // EXTREME: Manual loop unrolling and pointer arithmetic
-        for (int py = minY; py <= maxY; py++) {
-            byte* pixelPtr = rowPtr + (minX << 2);
-
-            for (int px = minX; px <= maxX; px++) {
-                // Direct byte access - no bit shifting
-                byte b = pixelPtr[0];
-                byte g = pixelPtr[1];
-                byte r = pixelPtr[2];
-
-                // Ultra-fast luminance using lookup tables
-                int lum = _lumR[r] + _lumG[g] + _lumB[b];
-
-                sumL += lum;
-                sumL2 += lum * lum;
-                count++;
-
-                pixelPtr += 4; // Next pixel
-            }
-
-            rowPtr += stride; // Next row
-        }
-
-        if (count <= 1) return int.MaxValue;
-
-        // Integer variance with bit shifting for division
-        int mean = sumL / count;
-        return Math.Max(0, (sumL2 / count) - (mean * mean));
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    private unsafe void GetQuadrantColorNuclear(byte* srcPtr, int minX, int minY, int maxX, int maxY,
-                                               int quadrant, int stride, byte* dstRow, int x, byte alpha) {
-        int qMinX, qMaxX, qMinY, qMaxY;
-        int midX = (minX + maxX) >> 1;
-        int midY = (minY + maxY) >> 1;
-
-        // UNROLLED quadrant bounds calculation
-        switch (quadrant) {
-            case 0: qMinX = minX; qMaxX = midX; qMinY = minY; qMaxY = midY; break;
-            case 1: qMinX = midX + 1; qMaxX = maxX; qMinY = minY; qMaxY = midY; break;
-            case 2: qMinX = minX; qMaxX = midX; qMinY = midY + 1; qMaxY = maxY; break;
-            default: qMinX = midX + 1; qMaxX = maxX; qMinY = midY + 1; qMaxY = maxY; break;
-        }
-
-        if (qMinX > qMaxX || qMinY > qMaxY) {
-            // Fallback - copy original pixel
-            byte* srcPixel = srcPtr + (minY + ((maxY - minY) >> 1)) * stride + ((minX + ((maxX - minX) >> 1)) << 2);
-            byte* dstPixel1 = dstRow + (x << 2);
-            dstPixel1[0] = srcPixel[0]; // B
-            dstPixel1[1] = srcPixel[1]; // G
-            dstPixel1[2] = srcPixel[2]; // R
-            dstPixel1[3] = alpha;       // A
-            return;
-        }
-
-        int sumR = 0, sumG = 0, sumB = 0, count = 0;
-        byte* rowPtr = srcPtr + qMinY * stride;
-
-        // NUCLEAR: Unrolled averaging loop
-        for (int py = qMinY; py <= qMaxY; py++) {
-            byte* pixelPtr = rowPtr + (qMinX << 2);
-
-            for (int px = qMinX; px <= qMaxX; px++) {
-                sumB += pixelPtr[0];
-                sumG += pixelPtr[1];
-                sumR += pixelPtr[2];
-                count++;
-                pixelPtr += 4;
-            }
-
-            rowPtr += stride;
-        }
-
-        // Write result directly to destination
-        byte* dstPixel = dstRow + (x << 2);
-        dstPixel[0] = (byte)(sumB / count);  // B
-        dstPixel[1] = (byte)(sumG / count);  // G
-        dstPixel[2] = (byte)(sumR / count);  // R
-        dstPixel[3] = alpha;                 // A
-    }
 }
