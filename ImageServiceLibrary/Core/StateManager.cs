@@ -6,13 +6,15 @@ using ImageServiceLibrary.Utils;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Drawing.Imaging;
-namespace ImageServiceLibrary;
+namespace ImageServiceLibrary.Core;
 
-public class StateManager : IDisposable {
+public class StateManager : IDisposable
+{
     private readonly Stack<IOperation> _undoStack = new();
     private readonly Stack<IOperation> _redoStack = new();
     public Bitmap CurrentImage { get; private set; }
-    private int CurrentPixelSize { get; set; }
+
+    public FilterSettings FilterSettings { get; private set; }
     public string? ImagePath { get; private set; }
     public bool Dirty { get; private set; }
     public bool ImageLoaded { get; private set; }
@@ -20,41 +22,51 @@ public class StateManager : IDisposable {
     public bool CanRedo => _redoStack.Count > 0;
 
     public event EventHandler? StateChanged;
-
-    private void OnStateChanged() {
+    #region INIT_METHODS
+    private void OnStateChanged()
+    {
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
+    private void UndoRedoManager_StateChanged(object? sender, EventArgs e)
+    {
         Dirty = true;
     }
 
-    public StateManager() {
+    public StateManager()
+    {
         ImagePath = string.Empty;
         CurrentImage = null!;
-        CurrentPixelSize = 2;
         Dirty = false;
-        ImageLoaded = false; 
+        ImageLoaded = false;
         StateChanged += UndoRedoManager_StateChanged;
+        FilterSettings = FilterSettings.Default;
     }
 
-    public StateManager(string imagePath) : this() {
-        LoadImage(imagePath);                
+    public StateManager(string imagePath) : this()
+    {
+        LoadImage(imagePath);
     }
-
+    #endregion
+    #region IO_METHODS
     [MemberNotNull(nameof(CurrentImage)), MemberNotNull(nameof(ImagePath))]
-    public void LoadImage(string imagePath) {
+    public void LoadImage(string imagePath)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
 
         var imageExtension = Path.GetExtension(imagePath);
 
         var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
 
-        if (builtinExtensions.Contains(imageExtension)) {
+
+
+        if (builtinExtensions.Contains(imageExtension))
+        {
             CurrentImage = new Bitmap(imagePath);
             ImageLoaded = true;
         }
-        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+        else if (FormatManager.TryGetFormat(imageExtension, out var format))
+        {
             format.Load(imagePath);
             CurrentImage = format.ToBitmap();
             ImageLoaded = true;
@@ -63,9 +75,11 @@ public class StateManager : IDisposable {
             throw new InvalidOperationException("Invalid image format detected");
         ImagePath = imagePath;
         _undoStack.Push(new NoOperation(CurrentImage));
+        FilterSettings = FilterSettings.Default;
     }
 
-    public void SaveCurrentImage() {
+    public void SaveCurrentImage()
+    {
         if (string.IsNullOrEmpty(ImagePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(ImagePath));
 
@@ -78,7 +92,8 @@ public class StateManager : IDisposable {
 
         if (builtinExtensions.Contains(imageExtension))
             CurrentImage.Save(ImagePath, imageExtension.ToImageFormat());
-        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+        else if (FormatManager.TryGetFormat(imageExtension, out var format))
+        {
             format.FromBitmap(CurrentImage);
             format.Save(ImagePath);
         }
@@ -87,10 +102,11 @@ public class StateManager : IDisposable {
         Dirty = false;
     }
 
-    public void SaveAsCurrentImage(string filePath) {
+    public void SaveAsCurrentImage(string filePath)
+    {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
-        
+
         if (CurrentImage == null)
             throw new InvalidOperationException("There is no current image to save.");
 
@@ -100,7 +116,8 @@ public class StateManager : IDisposable {
 
         if (builtinExtensions.Contains(imageExtension))
             CurrentImage.Save(filePath, imageExtension.ToImageFormat());
-        else if (FormatManager.TryGetFormat(imageExtension, out var format)) {
+        else if (FormatManager.TryGetFormat(imageExtension, out var format))
+        {
             format.FromBitmap(CurrentImage);
             format.Save(filePath);
         }
@@ -108,10 +125,12 @@ public class StateManager : IDisposable {
             throw new InvalidOperationException("Invalid image format detected");
         Dirty = false;
     }
+    #endregion
 
-    public void SetCurrentImage(Bitmap newImage, string? newImagePath = null) {
-        if (newImage == null) 
-            throw new ArgumentNullException(nameof(newImage));
+    #region STATE_UPDATE_METHODS
+    public void SetCurrentImage(Bitmap newImage, string? newImagePath = null)
+    {
+        ArgumentNullException.ThrowIfNull(newImage);
 
         // Dispose old UndoRedoManager and image inside it
 
@@ -123,34 +142,47 @@ public class StateManager : IDisposable {
         ImagePath = newImagePath;
         Dirty = false;
     }
-   
+
+    public void SetNewFilterOptions(FilterSettings settings)
+    {
+        if (!IsValid(settings))
+            throw new ArgumentException("Invalid filter settings.", nameof(settings));
+        FilterSettings = settings;
+    }
+
+    public bool IsValid(FilterSettings settings)
+    {
+        if (settings.SharpenKernelSize <= 0)
+            return false;
+        if (settings.SharpenMiddleFactor < 0)
+            return false;
+        if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
+            return false;
+        if (settings.CurrentPixelSize <= 0)
+            return false;
+        if (settings.ContrastFactor <= 0f)
+            return false;
+        if (settings.KuwaharaWindowSize <= 0 || settings.KuwaharaWindowSize % 2 == 0)
+            return false;
+
+        // PixelModifier rules depending on mode
+        if (settings.PixelSizeMode == PixelSizeMode.INCREMENT && settings.PixelModifier <= 1)
+            return false;
+        if (settings.PixelSizeMode != PixelSizeMode.EXPONETNIAL && settings.PixelModifier <= 0)
+            return false;
+
+        return true;
+    }
+    #endregion
 
     #region OPERATIONS
+    public void ExecuteOperation(FilterType type)
+    {
+        var command = OperationFactory.Create(type, CurrentImage, FilterSettings);
 
-    public void ExecuteSharpen(int kernelSize = 3, int middleFactor = 5) {
-        Sharpen sharpenOperation = new(CurrentImage, kernelSize, middleFactor);
-        ExecuteOperation(sharpenOperation);
-    }
-
-    public void ExecutePixelate() {
-        Pixelate pixelateOperation = new(CurrentImage, CurrentPixelSize);        
-        ExecuteOperation(pixelateOperation);
-    }
-
-    public void ExecuteKuwahara(int kernelSize = 3) {
-        Kuwahara kuwaharaOperation = new(CurrentImage, kernelSize);
-        ExecuteOperation(kuwaharaOperation);
-    }
-
-    public void ExecuteContrast(float contrastFactor = -0.7f) {
-        Contrast contrastOperation = new(CurrentImage, contrastFactor);
-        ExecuteOperation(contrastOperation);
-    }
-
-    public void ExecuteOperation(IOperation command) {
         Bitmap newImage = command.Execute(CurrentImage);
 
-        UpdateOperationStates(command.Type);
+        UpdateFilterSettingsExecute(command.Type);
 
         CurrentImage.Dispose();
         CurrentImage = newImage;
@@ -163,7 +195,8 @@ public class StateManager : IDisposable {
     #endregion
 
     #region UNDO_REDO
-    public void Undo() {
+    public void Undo()
+    {
         if (!CanUndo) return;
 
         var command = _undoStack.Pop();
@@ -172,14 +205,15 @@ public class StateManager : IDisposable {
         CurrentImage.Dispose();
         CurrentImage = undoImage;
 
-        RestoreStateUndo(command.Type);
+        FilterSettings = command.Settings;
 
         _redoStack.Push(command);
 
         OnStateChanged();
     }
 
-    public void Redo() {
+    public void Redo()
+    {
         if (!CanRedo) return;
 
         var command = _redoStack.Pop();
@@ -190,52 +224,38 @@ public class StateManager : IDisposable {
 
         _undoStack.Push(command);
 
-        RestoreStateRedo(command.Type);
+        UpdateFilterSettingsExecute(command.Type);
 
         OnStateChanged();
     }
 
-    private void UpdateOperationStates(FilterType type) {
-        switch (type) {
+    private void UpdateFilterSettingsExecute(FilterType type)
+    {
+        switch (type)
+        {
             case FilterType.PIXELATE:
-                CurrentPixelSize *= 2;
+                FilterSettings = FilterSettings with { CurrentPixelSize = Pixelate.GetPixelSize(FilterSettings) };
                 break;
             default:
                 break;
         }
     }
 
-    private void RestoreStateUndo(FilterType type) {
-        switch (type) {
-            case FilterType.PIXELATE:
-                CurrentPixelSize /=2;
-                break;
-            default:
-                break;
-        }
-    }
-
-    private void RestoreStateRedo(FilterType type) {
-        switch (type) {
-            case FilterType.PIXELATE:
-                CurrentPixelSize *=2;
-                break;
-            default:
-                break;
-        }
-    }
     #endregion
 
     #region CLEANUP
-    private void ClearStack(Stack<IOperation> stack) {
-        while (stack.Count > 0) {
+    private void ClearStack(Stack<IOperation> stack)
+    {
+        while (stack.Count > 0)
+        {
             if (stack.Peek() is IDisposable disposable)
                 disposable.Dispose();
             stack.Pop();
         }
     }
 
-    public void Dispose() {
+    public void Dispose()
+    {
         CurrentImage.Dispose();
         ClearStack(_undoStack);
         ClearStack(_redoStack);

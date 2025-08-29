@@ -14,6 +14,8 @@ public class NoOperation : IOperation {
 
     public FilterType Type => FilterType.NONE;
 
+    public FilterSettings Settings => throw new InvalidOperationException("Tried to execute NoOperation");
+
     public Bitmap Execute(Bitmap input) => new Bitmap(image);
 
     public Bitmap Undo() => new Bitmap(image);

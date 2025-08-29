@@ -1,9 +1,9 @@
-using ImageServiceLibrary;
 using System.Drawing.Imaging;
 using ImageServiceLibrary.Operations;
 using Microsoft.VisualBasic.ApplicationServices;
 using ImageServiceLibrary.Models;
 using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+using ImageServiceLibrary.Core;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class MainForm : Form {
     private readonly StateManager _stateManager;
@@ -143,7 +143,15 @@ public partial class MainForm : Form {
         }
     }
 
-    private void btnSharpen_Click(object sender, EventArgs e) {
+    private void btnSharpen_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.SHARPEN);
+
+    private void btnPixelate_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.PIXELATE);
+
+    private void btnKuwahara_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.KUWAHARA);
+
+    private void btnContrast_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.CONTRAST);
+
+    private void ExecuteFilter(FilterType type) {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Result operationResult = Result.SUCCESS;
         string description = "-";
@@ -155,7 +163,7 @@ public partial class MainForm : Form {
                 return; // skip execution
             }
 
-            _stateManager.ExecuteSharpen();
+            _stateManager.ExecuteOperation(type);
 
             // Update picture box
             pbxWorkArea.Image?.Dispose();
@@ -168,83 +176,13 @@ public partial class MainForm : Form {
         finally {
             sw.Stop();
             _statusManager.Enqueue(new OperationLog(
-                FilterType.SHARPEN.ToString(),
+                type.ToString(),
                 operationResult,
                 sw.Elapsed,
                 description
             ));
         }
     }
-
-    private void btnPixelate_Click(object sender, EventArgs e) {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "No image loaded";
-                return; // skip execution
-            }
-
-            _stateManager.ExecutePixelate();
-            sw.Stop();
-            // Update picture box
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // optional: include more details
-        }
-        finally {
-            sw.Stop();
-            _statusManager.Enqueue(new OperationLog(
-                FilterType.PIXELATE.ToString(),
-                operationResult,
-                sw.Elapsed,
-                description
-            ));
-        }
-
-    }
-
-    private void btnKuwahara_Click(object sender, EventArgs e) {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "No image loaded";
-                return; // skip execution
-            }
-
-            _stateManager.ExecuteKuwahara();
-
-            // Update picture box
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // optional: include more details
-        }
-        finally {
-            sw.Stop();
-            _statusManager.Enqueue(new OperationLog(
-                FilterType.KUWAHARA.ToString(),
-                operationResult,
-                sw.Elapsed,
-                description
-            ));
-        }
-    }
-
-
-
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
         btnUndo.Enabled = _stateManager!.CanUndo;
@@ -423,38 +361,7 @@ public partial class MainForm : Form {
         LoadImageInteractive();
     }
 
-    private void btnContrast_Click(object sender, EventArgs e) {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
 
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "No image loaded";
-                return; // skip execution
-            }
-
-            _stateManager.ExecuteContrast();
-
-            // Update picture box
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // optional: include more details
-        }
-        finally {
-            sw.Stop();
-            _statusManager.Enqueue(new OperationLog(
-                FilterType.CONTRAST.ToString(),
-                operationResult,
-                sw.Elapsed,
-                description
-            ));
-        }
-    }
 
     private void btnOptions_Click(object sender, EventArgs e) {
         using var optionsForm = new SettingsForm();

@@ -7,19 +7,15 @@ using System.Runtime.CompilerServices;
 
 namespace ImageServiceLibrary.Operations;
 public sealed class Sharpen : NonLinearOperation {
-    private int KernelSize { get; init; }
-    private int MiddleFactor { get; init; }
-
     public override FilterType Type => FilterType.SHARPEN;
 
-    public Sharpen(Bitmap currImg, int kernelSize, int middleFactor) : base(currImg) {
-        KernelSize = kernelSize;
-        MiddleFactor = middleFactor;
-    }
+    public Sharpen(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
     protected override Bitmap ApplyInternal(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height);
-        int[,] kernel = ImageFilterUtils.CreateSharpenKernel(KernelSize, MiddleFactor);
+        int kernelSize = Settings.SharpenKernelSize;
+        int[,] kernel = ImageFilterUtils.CreateSharpenKernel(kernelSize,
+                                                             Settings.SharpenMiddleFactor);
 
         BitmapData srcData = source.LockBits(
             new Rectangle(0, 0, source.Width, source.Height),
@@ -31,8 +27,8 @@ public sealed class Sharpen : NonLinearOperation {
         int stride = srcData.Stride;
         int width = source.Width;
         int height = source.Height;
-        int radius = KernelSize / 2;
-        int kernelLength = KernelSize * KernelSize;
+        int radius = kernelSize / 2;
+        int kernelLength = kernelSize * kernelSize;
 
         // Pre-compute kernel data with better memory layout
         var kernelData = new (int weight, int offset)[kernelLength];

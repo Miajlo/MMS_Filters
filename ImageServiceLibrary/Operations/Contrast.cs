@@ -13,13 +13,9 @@ using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
 public sealed unsafe class Contrast : NonLinearOperation {
-    private float ContrastFactor { get; init; }
-
     public override FilterType Type => FilterType.CONTRAST;
 
-    public Contrast(Bitmap currImg, float contrastFactor) : base(currImg) {
-        ContrastFactor = contrastFactor;
-    }
+    public Contrast(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
     protected override Bitmap ApplyInternal(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height);
@@ -72,12 +68,12 @@ public sealed unsafe class Contrast : NonLinearOperation {
 
                     // Vectorized 4-pixel loop
                     for (; x < endX4; x += 4) {
-                        ProcessPixelQuad(srcRow, dstRow, x, ContrastFactor);
+                        ProcessPixelQuad(srcRow, dstRow, x, Settings.ContrastFactor);
                     }
 
                     // Handle remainder
                     for (; x < endX; x++) {
-                        ProcessSinglePixel(srcRow, dstRow, x, ContrastFactor);
+                        ProcessSinglePixel(srcRow, dstRow, x, Settings.ContrastFactor);
                     }
                 }
             });

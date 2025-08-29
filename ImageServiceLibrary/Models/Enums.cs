@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace ImageServiceLibrary.Models; 
+﻿namespace ImageServiceLibrary.Models; 
 public enum FilterType {
     NONE = 0,
     SHARPEN,
@@ -17,4 +11,9 @@ public enum Result : byte {
     SUCCESS,
     WARNING,
     ERROR
+}
+
+public enum PixelSizeMode : byte {
+    EXPONETNIAL,
+    INCREMENT
 }

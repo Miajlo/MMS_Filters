@@ -9,8 +9,6 @@ using ImageServiceLibrary.Models;
 
 namespace ImageServiceLibrary.Operations;
 internal class Kuwahara : NonLinearOperation {
-    private readonly int _windowSize;
-
     // Pre-calculated lookup tables for EXTREME speed
     private static readonly byte[] _lumR = new byte[256];
     private static readonly byte[] _lumG = new byte[256];
@@ -25,10 +23,7 @@ internal class Kuwahara : NonLinearOperation {
         }
     }
 
-    public Kuwahara(Bitmap previousState, int parameters) : base(previousState) {
-        if (parameters < 1) throw new ArgumentException("window size must be >= 1", nameof(parameters));
-        _windowSize = parameters;
-    }
+    public Kuwahara(Bitmap previousState, FilterSettings settings) : base(previousState, settings) { }
 
     public override FilterType Type => FilterType.KUWAHARA;
 
@@ -45,7 +40,7 @@ internal class Kuwahara : NonLinearOperation {
         try {
             int width = working.Width;
             int height = working.Height;
-            int halfWindow = _windowSize >> 1;
+            int halfWindow = Settings.KuwaharaWindowSize >> 1;
 
             var srcData = working.LockBits(rect, ImageLockMode.ReadOnly, workingFmt);
             var resultBitmap = new Bitmap(width, height, workingFmt);
@@ -68,7 +63,7 @@ internal class Kuwahara : NonLinearOperation {
                 // for larger windows use integral images.
                 const int WINDOW_THRESHOLD = 9; // tune this; 7..11 are good starting points
 
-                if (_windowSize <= WINDOW_THRESHOLD) {
+                if (Settings.KuwaharaWindowSize <= WINDOW_THRESHOLD) {
                     // SMALL WINDOW: direct sum (your original approach, tight and unsafe)
                     int threadCount = Environment.ProcessorCount;
                     int rowsPerThread = Math.Max(1, height / threadCount);
@@ -84,8 +79,8 @@ internal class Kuwahara : NonLinearOperation {
                             int minY = Math.Max(0, y - halfWindow);
                             int maxY = Math.Min(height - 1, y + halfWindow);
 
-                            for (int x = 0; x < width; x++) {
-                                byte alpha = srcRow[(x << 2) + 3];
+                            for (int x = 0, dstOffset = 0; x < width; ++x, dstOffset+=4) {
+                                byte alpha = srcRow[dstOffset + 3];
 
                                 int minX = minXs[x];
                                 int maxX = maxXs[x];
@@ -207,10 +202,11 @@ internal class Kuwahara : NonLinearOperation {
                                         }
                                         rowPtr += stride;
                                     }
-                                    byte* dstPixel = dstRow + (x << 2);
-                                    dstPixel[0] = (byte)(sumB / count);
-                                    dstPixel[1] = (byte)(sumG / count);
-                                    dstPixel[2] = (byte)(sumR / count);
+                                    byte* dstPixel = dstRow + dstOffset;
+                                    var inverseMultiply = 1.0f / count;
+                                    dstPixel[0] = (byte)(sumB * inverseMultiply);
+                                    dstPixel[1] = (byte)(sumG * inverseMultiply);
+                                    dstPixel[2] = (byte)(sumR * inverseMultiply);
                                     dstPixel[3] = alpha;
                                 }
                             } // x

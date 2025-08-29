@@ -4,10 +4,11 @@ using System.Drawing;
 namespace ImageServiceLibrary.Interfaces;
 public abstract class NonLinearOperation : IOperation {
     protected readonly Bitmap previousState;
+    public FilterSettings Settings { get; init; }
 
-
-    protected NonLinearOperation(Bitmap previousState) {
+    protected NonLinearOperation(Bitmap previousState, FilterSettings filterSettings) {
         this.previousState = new(previousState); // clone once here
+        this.Settings = filterSettings;
     }
 
     public abstract FilterType Type { get; }

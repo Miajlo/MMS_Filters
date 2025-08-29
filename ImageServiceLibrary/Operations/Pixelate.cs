@@ -9,16 +9,15 @@ using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Operations;
 public class Pixelate : NonLinearOperation {
-    public int PixelSize { get; init; }
     public override FilterType Type => FilterType.PIXELATE;
 
-    public Pixelate(Bitmap currImg, int size) : base(currImg) {
-        PixelSize = size;
-    }
+    public Pixelate(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
     protected override Bitmap ApplyInternal(Bitmap source) {
-        if (PixelSize < 1)
+        if (Settings.CurrentPixelSize < 1)
             throw new ArgumentException("pixelSize must be >= 1");
+
+        int pixelSize = Settings.CurrentPixelSize;
 
         Bitmap pixelated = new Bitmap(source.Width, source.Height, source.PixelFormat);
 
@@ -37,14 +36,14 @@ public class Pixelate : NonLinearOperation {
             int srcStride = srcData.Stride;
             int dstStride = dstData.Stride;
 
-            Parallel.For(0, (height + PixelSize - 1) / PixelSize, blockY => {
-                int y = blockY * PixelSize;
+            Parallel.For(0, (height + pixelSize - 1) / pixelSize, blockY => {
+                int y = blockY * pixelSize;
                 if (y >= height) return;
 
-                int blockHeight = Math.Min(PixelSize, height - y);
+                int blockHeight = Math.Min(pixelSize, height - y);
 
-                for (int x = 0; x < width; x += PixelSize) {
-                    int blockWidth = Math.Min(PixelSize, width - x);
+                for (int x = 0; x < width; x += pixelSize) {
+                    int blockWidth = Math.Min(pixelSize, width - x);
 
                     long sumB = 0, sumG = 0, sumR = 0, sumA = 0;
                     int count = blockWidth * blockHeight;
@@ -91,4 +90,10 @@ public class Pixelate : NonLinearOperation {
         return pixelated;
     }
 
+    public static int GetPixelSize(FilterSettings settings) {
+        if (settings.PixelSizeMode == PixelSizeMode.EXPONETNIAL)
+            return settings.CurrentPixelSize * settings.PixelModifier;
+
+        return settings.CurrentPixelSize + settings.PixelModifier;
+    }
 }
