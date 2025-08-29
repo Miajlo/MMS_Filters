@@ -64,50 +64,25 @@ internal class Kuwahara : NonLinearOperation {
 
                 if (Settings.KuwaharaWindowSize <= WINDOW_THRESHOLD) {
                     // SMALL windows: direct scanning (fast & cache-friendly for tiny kernels)
-                    // SMALL windows: direct scanning (with halo & chunking for better locality)
-                    int processors = Environment.ProcessorCount;
-                    int windowHeight = Settings.KuwaharaWindowSize;           // full window height (e.g. 5,7,9)
-                    int minRowsPerTask = Math.Max(windowHeight, Math.Max(1, height / processors)); // tuneable
-                    var range = System.Collections.Concurrent.Partitioner.Create(0, height, minRowsPerTask);
+                    int threadCount = Environment.ProcessorCount;
+                    int rowsPerThread = Math.Max(1, height / threadCount);
+                    Parallel.For(0, threadCount, threadId => {
+                        int startY = threadId * rowsPerThread;
+                        int endY = (threadId == threadCount - 1) ? height : startY + rowsPerThread;
 
-                    Parallel.ForEach(range, (rangeChunk) =>
-                    {
-                        int taskStartY = rangeChunk.Item1;   // inclusive
-                        int taskEndY = rangeChunk.Item2;     // exclusive
+                        int startStride = startY * stride;
+                        byte* srcRow = srcPtr + startStride;
+                        byte* dstRow = dstPtr + startStride;
 
-                        // halo read region (inclusive [haloStart, haloEndExclusive-1])
-                        int haloStart = Math.Max(0, taskStartY - halfWindow);
-                        int haloEndExclusive = Math.Min(height, taskEndY + halfWindow); // exclusive
+                        for (int y = startY; y < endY; y++) {
+                            int minY = Math.Max(0, y - halfWindow);
+                            int maxY = Math.Min(height - 1, y + halfWindow);
 
-                        // base pointers for the halo region (so we can index locally)
-                        int srcHaloStartStride = haloStart * stride;
-                        byte* srcHaloBase = srcPtr + srcHaloStartStride;
+                            for (int x = 0, dstOffset = 0; x < width; ++x, dstOffset += 4) {
+                                byte alpha = srcRow[dstOffset + 3];
 
-                        // local aliases to reduce captured variable cost
-                        int localStride = stride;
-                        byte* localSrcPtr = srcPtr;
-                        byte* localDstPtr = dstPtr;
-                        int localWidth = width;
-                        int localHalfWindow = halfWindow;
-                        int[] localMinXs = minXs;
-                        int[] localMaxXs = maxXs;
-
-                        // process only task-owned rows [taskStartY .. taskEndY-1]
-                        for (int y = taskStartY; y < taskEndY; y++) {
-                            int minY = Math.Max(0, y - localHalfWindow);
-                            int maxY = Math.Min(height - 1, y + localHalfWindow);
-
-                            // pointer to the current source row within the halo buffer:
-                            // for any row py we use: byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
-                            // but for top-level per-pixel alpha we also need a srcRow for y to read alpha quickly:
-                            byte* srcRowForY = localSrcPtr + y * localStride;
-                            byte* dstRowForY = localDstPtr + y * localStride;
-
-                            for (int x = 0, dstOffset = 0; x < localWidth; ++x, dstOffset += 4) {
-                                byte alpha = srcRowForY[dstOffset + 3];
-
-                                int minX = localMinXs[x];
-                                int maxX = localMaxXs[x];
+                                int minX = minXs[x];
+                                int maxX = maxXs[x];
                                 int midX = (minX + maxX) >> 1;
                                 int midY = (minY + maxY) >> 1;
 
@@ -117,16 +92,16 @@ internal class Kuwahara : NonLinearOperation {
                                 // Quadrant 0
                                 if (minX <= midX && minY <= midY) {
                                     int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + minY * stride;
                                     for (int py = minY; py <= midY; py++) {
-                                        // read row from halo base
-                                        byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
                                         byte* pixelPtr = rowPtr + (minX << 2);
                                         for (int px = minX; px <= midX; px++) {
                                             byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
-                                            int lum = (77 * r + 150 * g + 29 * b) >> 8; // arithmetic luminance (faster)
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
                                             sumL += lum; sumL2 += (long)lum * lum; count++;
                                             pixelPtr += 4;
                                         }
+                                        rowPtr += stride;
                                     }
                                     if (count > 1) {
                                         long varNum = sumL2 * count - sumL * sumL;
@@ -137,15 +112,16 @@ internal class Kuwahara : NonLinearOperation {
                                 // Quadrant 1
                                 if (midX + 1 <= maxX && minY <= midY) {
                                     int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + minY * stride;
                                     for (int py = minY; py <= midY; py++) {
-                                        byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
                                         byte* pixelPtr = rowPtr + ((midX + 1) << 2);
                                         for (int px = midX + 1; px <= maxX; px++) {
                                             byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
-                                            int lum = (77 * r + 150 * g + 29 * b) >> 8;
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
                                             sumL += lum; sumL2 += (long)lum * lum; count++;
                                             pixelPtr += 4;
                                         }
+                                        rowPtr += stride;
                                     }
                                     if (count > 1) {
                                         long varNum = sumL2 * count - sumL * sumL;
@@ -156,15 +132,16 @@ internal class Kuwahara : NonLinearOperation {
                                 // Quadrant 2
                                 if (minX <= midX && midY + 1 <= maxY) {
                                     int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + (midY + 1) * stride;
                                     for (int py = midY + 1; py <= maxY; py++) {
-                                        byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
                                         byte* pixelPtr = rowPtr + (minX << 2);
                                         for (int px = minX; px <= midX; px++) {
                                             byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
-                                            int lum = (77 * r + 150 * g + 29 * b) >> 8;
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
                                             sumL += lum; sumL2 += (long)lum * lum; count++;
                                             pixelPtr += 4;
                                         }
+                                        rowPtr += stride;
                                     }
                                     if (count > 1) {
                                         long varNum = sumL2 * count - sumL * sumL;
@@ -175,15 +152,16 @@ internal class Kuwahara : NonLinearOperation {
                                 // Quadrant 3
                                 if (midX + 1 <= maxX && midY + 1 <= maxY) {
                                     int count = 0; long sumL = 0, sumL2 = 0;
+                                    byte* rowPtr = srcPtr + (midY + 1) * stride;
                                     for (int py = midY + 1; py <= maxY; py++) {
-                                        byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
                                         byte* pixelPtr = rowPtr + ((midX + 1) << 2);
                                         for (int px = midX + 1; px <= maxX; px++) {
                                             byte b = pixelPtr[0], g = pixelPtr[1], r = pixelPtr[2];
-                                            int lum = (77 * r + 150 * g + 29 * b) >> 8;
+                                            int lum = _lumR[r] + _lumG[g] + _lumB[b];
                                             sumL += lum; sumL2 += (long)lum * lum; count++;
                                             pixelPtr += 4;
                                         }
+                                        rowPtr += stride;
                                     }
                                     if (count > 1) {
                                         long varNum = sumL2 * count - sumL * sumL;
@@ -199,18 +177,19 @@ internal class Kuwahara : NonLinearOperation {
                                     default: qMinX = midX + 1; qMaxX = maxX; qMinY = midY + 1; qMaxY = maxY; break;
                                 }
 
+                                byte* dstPixel = dstRow + dstOffset;
                                 if (qMinX > qMaxX || qMinY > qMaxY) {
-                                    byte* srcPixel = srcHaloBase + ((minY + ((maxY - minY) >> 1)) - haloStart) * localStride
+                                    byte* srcPixel = srcPtr + (minY + ((maxY - minY) >> 1)) * stride
                                                      + ((minX + ((maxX - minX) >> 1)) << 2);
-                                    dstRowForY[dstOffset + 0] = srcPixel[0];
-                                    dstRowForY[dstOffset + 1] = srcPixel[1];
-                                    dstRowForY[dstOffset + 2] = srcPixel[2];
-                                    dstRowForY[dstOffset + 3] = alpha;
+                                    dstPixel[0] = srcPixel[0];
+                                    dstPixel[1] = srcPixel[1];
+                                    dstPixel[2] = srcPixel[2];
+                                    dstPixel[3] = alpha;
                                 }
                                 else {
                                     int sumR = 0, sumG = 0, sumB = 0, count = 0;
+                                    byte* rowPtr = srcPtr + qMinY * stride;
                                     for (int py = qMinY; py <= qMaxY; py++) {
-                                        byte* rowPtr = srcHaloBase + (py - haloStart) * localStride;
                                         byte* pixelPtr = rowPtr + (qMinX << 2);
                                         for (int px = qMinX; px <= qMaxX; px++) {
                                             sumB += pixelPtr[0];
@@ -219,17 +198,20 @@ internal class Kuwahara : NonLinearOperation {
                                             count++;
                                             pixelPtr += 4;
                                         }
+                                        rowPtr += stride;
                                     }
-                                    var inv = 1.0f / count;
-                                    dstRowForY[dstOffset + 0] = (byte)(sumB * inv);
-                                    dstRowForY[dstOffset + 1] = (byte)(sumG * inv);
-                                    dstRowForY[dstOffset + 2] = (byte)(sumR * inv);
-                                    dstRowForY[dstOffset + 3] = alpha;
+                                    var inverseMultiply = 1.0f / count;
+                                    dstPixel[0] = (byte)(sumB * inverseMultiply);
+                                    dstPixel[1] = (byte)(sumG * inverseMultiply);
+                                    dstPixel[2] = (byte)(sumR * inverseMultiply);
+                                    dstPixel[3] = alpha;
                                 }
                             } // x
-                        } // y
-                    }); // Parallel.ForEach
 
+                            srcRow += stride;
+                            dstRow += stride;
+                        } // y
+                    }); // Parallel.For
                 }
                 else {
                     // LARGE windows: integral image approach
