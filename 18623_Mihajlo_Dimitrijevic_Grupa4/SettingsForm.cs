@@ -1,30 +1,23 @@
 ﻿using ImageServiceLibrary.Models;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
-using System.Drawing;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
 
-namespace _18623_Mihajlo_Dimitrijevic_Grupa4; 
+namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class SettingsForm : Form {
+    private FilterSettings _peviousSettings;
+
     public SettingsForm() {
         InitializeComponent();
         cbxPixelSizeMode.DataSource = Enum.GetValues(typeof(PixelSizeMode));
         nudPixelSizeModifier.Minimum = 1;       // always at least 1
 
-        
+
         cbxPixelSizeMode.SelectedItem = PixelSizeMode.EXPONETNIAL;
-        nudPixelSizeModifier.Minimum = 2; 
+        nudPixelSizeModifier.Minimum = 2;
         nudPixelSizeModifier.Maximum = 10;
-        nudPixelSizeModifier.Value = 2;   
+        nudPixelSizeModifier.Value = 2;
         nudPixelSizeModifier.Increment = 1;
         nudPixelSizeModifier.DecimalPlaces = 0;
 
-        
+
         cbxPixelSizeMode.SelectedIndexChanged += CbxPixelSizeMode_SelectedIndexChanged;
 
         UpdateNumericUpDownLimits();
@@ -51,5 +44,21 @@ public partial class SettingsForm : Form {
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Minimum;
         else if (nudPixelSizeModifier.Value > nudPixelSizeModifier.Maximum)
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Maximum;
+    }
+
+    private void btnOK_Click(object sender, EventArgs e) {
+        int sharpenKernelSize = (int)nudSharpenKernelSize.Value;
+        int middleFactor = (int)nudSharpenMiddleFactor.Value;
+        if (cbxPixelSizeMode.SelectedItem != null && !Enum.IsDefined(typeof(PixelSizeMode), (PixelSizeMode)cbxPixelSizeMode.SelectedItem))
+            return;
+        PixelSizeMode pixelSizeMode = (PixelSizeMode)cbxPixelSizeMode.SelectedItem!;
+        int pixelModifier = (int)nudPixelSizeModifier.Value;
+        float contrastFactor = (float)nudContrastFactor.Value;
+        int kuwaharaWindowSize = (int)nudKuwaharaWindowSize.Value;
+        int pixelSize = _peviousSettings.CurrentPixelSize;
+        FilterSettings setting = new FilterSettings(sharpenKernelSize, middleFactor, pixelSizeMode, pixelModifier, pixelSize, contrastFactor, kuwaharaWindowSize);
+
+        if (!FilterSettings.IsValid(setting))
+            return;
     }
 }

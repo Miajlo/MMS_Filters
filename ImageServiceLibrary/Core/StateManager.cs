@@ -145,34 +145,12 @@ public class StateManager : IDisposable
 
     public void SetNewFilterOptions(FilterSettings settings)
     {
-        if (!IsValid(settings))
+        if (!FilterSettings.IsValid(settings))
             throw new ArgumentException("Invalid filter settings.", nameof(settings));
         FilterSettings = settings;
     }
 
-    public bool IsValid(FilterSettings settings)
-    {
-        if (settings.SharpenKernelSize <= 0)
-            return false;
-        if (settings.SharpenMiddleFactor < 0)
-            return false;
-        if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
-            return false;
-        if (settings.CurrentPixelSize <= 0)
-            return false;
-        if (settings.ContrastFactor <= 0f)
-            return false;
-        if (settings.KuwaharaWindowSize <= 0 || settings.KuwaharaWindowSize % 2 == 0)
-            return false;
-
-        // PixelModifier rules depending on mode
-        if (settings.PixelSizeMode == PixelSizeMode.INCREMENT && settings.PixelModifier <= 1)
-            return false;
-        if (settings.PixelSizeMode != PixelSizeMode.EXPONETNIAL && settings.PixelModifier <= 0)
-            return false;
-
-        return true;
-    }
+    
     #endregion
 
     #region OPERATIONS

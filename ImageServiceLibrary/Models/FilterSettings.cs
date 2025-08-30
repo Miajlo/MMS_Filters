@@ -17,7 +17,7 @@ public readonly record struct FilterSettings {
         PixelModifier = 2;
         CurrentPixelSize = 2;
         ContrastFactor = 1.0f;
-        KuwaharaWindowSize = 5;
+        KuwaharaWindowSize = 27;
     }
 
     // Optional full constructor if you want to override
@@ -36,6 +36,29 @@ public readonly record struct FilterSettings {
         CurrentPixelSize = currentPixelSize;
         ContrastFactor = contrastFactor;
         KuwaharaWindowSize = kuwaharaWindowSize;
+    }
+
+    public static bool IsValid(FilterSettings settings) {
+        if (settings.SharpenKernelSize <= 0)
+            return false;
+        if (settings.SharpenMiddleFactor < 0)
+            return false;
+        if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
+            return false;
+        if (settings.CurrentPixelSize <= 0)
+            return false;
+        if (settings.ContrastFactor <= 0f)
+            return false;
+        if (settings.KuwaharaWindowSize <= 0 || settings.KuwaharaWindowSize % 2 == 0)
+            return false;
+
+        // PixelModifier rules depending on mode
+        if (settings.PixelSizeMode == PixelSizeMode.INCREMENT && settings.PixelModifier <= 1)
+            return false;
+        if (settings.PixelSizeMode != PixelSizeMode.EXPONETNIAL && settings.PixelModifier <= 0)
+            return false;
+
+        return true;
     }
 
     public static FilterSettings Default => new();
