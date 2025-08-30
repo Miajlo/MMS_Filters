@@ -47,9 +47,9 @@ public readonly record struct FilterSettings {
             return false;
         if (settings.CurrentPixelSize <= 0)
             return false;
-        if (settings.ContrastFactor <= 0f)
+        if (settings.ContrastFactor < 0f)
             return false;
-        if (settings.KuwaharaWindowSize <= 0 || settings.KuwaharaWindowSize % 2 == 0)
+        if (settings.KuwaharaWindowSize < 3 || settings.KuwaharaWindowSize % 2 == 0)
             return false;
 
         // PixelModifier rules depending on mode
@@ -60,6 +60,39 @@ public readonly record struct FilterSettings {
 
         return true;
     }
+
+    public static SettingsCheckResult GetInvalidSettings(FilterSettings settings) {
+        var errors = new List<string>();
+
+        if (settings.SharpenKernelSize < 3 && settings.SharpenKernelSize % 2 == 0)
+            errors.Add($"SharpenKernelSize={settings.SharpenKernelSize}");
+
+        if (settings.SharpenMiddleFactor < 0)
+            errors.Add($"SharpenMiddleFactor={settings.SharpenMiddleFactor}");
+
+        if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
+            errors.Add($"PixelSizeMode={settings.PixelSizeMode}");
+
+        if (settings.CurrentPixelSize < 2)
+            errors.Add($"CurrentPixelSize={settings.CurrentPixelSize}");
+
+        if (settings.ContrastFactor < 0f)
+            errors.Add($"ContrastFactor={settings.ContrastFactor}");
+
+        if (settings.KuwaharaWindowSize < 3 || settings.KuwaharaWindowSize % 2 == 0)
+            errors.Add($"KuwaharaWindowSize={settings.KuwaharaWindowSize}");
+
+        // PixelModifier rules depending on mode
+        if (settings.PixelSizeMode == PixelSizeMode.INCREMENT && settings.PixelModifier <= 1)
+            errors.Add($"PixelModifier={settings.PixelModifier}");
+
+        if (settings.PixelSizeMode != PixelSizeMode.EXPONETNIAL && settings.PixelModifier <= 0)
+            errors.Add($"PixelModifier={settings.PixelModifier}");
+
+        return new SettingsCheckResult(errors.Count == 0, errors.ToArray());
+    }
+
+
 
     public static FilterSettings Default => new();
 }

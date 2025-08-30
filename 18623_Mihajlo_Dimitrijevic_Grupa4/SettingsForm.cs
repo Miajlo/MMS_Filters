@@ -1,14 +1,21 @@
-﻿using ImageServiceLibrary.Models;
+﻿using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+using ImageServiceLibrary.Models;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class SettingsForm : Form {
-    private FilterSettings _peviousSettings;
+    public FilterSettings PreviousSettings { get; private set; }
+    private readonly StatusManager _statusManager;
 
-    public SettingsForm() {
+    public IReadOnlyList<OperationLog> GetLogs => _statusManager.LogHistory;
+
+    public SettingsForm(FilterSettings previoisSettings) {
         InitializeComponent();
         cbxPixelSizeMode.DataSource = Enum.GetValues(typeof(PixelSizeMode));
         nudPixelSizeModifier.Minimum = 1;       // always at least 1
 
+        _statusManager = new(this, 1000);
+
+        this.PreviousSettings = previoisSettings;
 
         cbxPixelSizeMode.SelectedItem = PixelSizeMode.EXPONETNIAL;
         nudPixelSizeModifier.Minimum = 2;
@@ -55,10 +62,23 @@ public partial class SettingsForm : Form {
         int pixelModifier = (int)nudPixelSizeModifier.Value;
         float contrastFactor = (float)nudContrastFactor.Value;
         int kuwaharaWindowSize = (int)nudKuwaharaWindowSize.Value;
-        int pixelSize = _peviousSettings.CurrentPixelSize;
+        int pixelSize = PreviousSettings.CurrentPixelSize;
         FilterSettings setting = new FilterSettings(sharpenKernelSize, middleFactor, pixelSizeMode, pixelModifier, pixelSize, contrastFactor, kuwaharaWindowSize);
 
-        if (!FilterSettings.IsValid(setting))
+        var settingsCheckResult = FilterSettings.GetInvalidSettings(setting);
+
+        if (settingsCheckResult.IsValid) {
+            PreviousSettings = setting;
+            DialogResult = DialogResult.OK;
             return;
+        }
+        OperationLog log = new OperationLog("UPDATE_SETTINGS",
+                                            Result.ERROR,
+                                            TimeSpan.Zero,
+                                            string.Join(" ", settingsCheckResult.InvalidSettings)
+        );
+
+        _statusManager.Enqueue(log);
+        this.DialogResult = DialogResult.None;
     }
 }

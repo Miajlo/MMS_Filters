@@ -353,9 +353,9 @@ public partial class MainForm : Form {
             _statusManager.Enqueue(log);
         }
     }
-    private void btnSaveAs_Click(object sender, EventArgs e) {
-        SaveCurrentImageAs();
-    }
+    private void btnSaveAs_Click(object sender, EventArgs e) 
+        => SaveCurrentImageAs();
+    
 
     private void btnOpenFile_Click(object sender, EventArgs e) {
         LoadImageInteractive();
@@ -364,8 +364,36 @@ public partial class MainForm : Form {
 
 
     private void btnOptions_Click(object sender, EventArgs e) {
-        using var optionsForm = new SettingsForm();
-        optionsForm.ShowDialog();
+        using var optionsForm = new SettingsForm(_stateManager.FilterSettings);
+
+        // Show modal settings dialog
+        if (optionsForm.ShowDialog() != DialogResult.OK)
+            return;
+
+        // Get updated settings and any validation logs
+        var settings = optionsForm.PreviousSettings;
+        var logs = optionsForm.GetLogs;
+
+        // If there are validation errors, store them and notify
+        if (logs != null && logs.Count > 0) {
+            _statusManager.AddToHistory(logs);
+            _statusManager.Enqueue(new OperationLog(
+                "UPDATE_SETTINGS",
+                Result.ERROR,
+                TimeSpan.Zero,
+                "Invalid settings detected"
+            ));
+            return; // Stop further processing
+        }
+
+        // No errors, update filter settings and show success
+        _stateManager.SetNewFilterOptions(settings);
+        _statusManager.Enqueue(new OperationLog(
+            "UPDATE_SETTINGS",
+            Result.SUCCESS,
+            TimeSpan.Zero,
+            "Settings updated successfully"
+        ));
     }
 }
 

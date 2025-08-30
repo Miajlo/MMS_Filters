@@ -207,7 +207,7 @@
             // btnOK
             // 
             btnOK.DialogResult = DialogResult.OK;
-            btnOK.Location = new Point(558, 399);
+            btnOK.Location = new Point(558, 383);
             btnOK.Name = "btnOK";
             btnOK.Size = new Size(94, 29);
             btnOK.TabIndex = 4;
@@ -217,7 +217,7 @@
             // 
             // btnCencel
             // 
-            btnCencel.Location = new Point(667, 398);
+            btnCencel.Location = new Point(658, 383);
             btnCencel.Name = "btnCencel";
             btnCencel.Size = new Size(94, 29);
             btnCencel.TabIndex = 5;
@@ -228,7 +228,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 440);
+            ClientSize = new Size(800, 475);
             Controls.Add(btnCencel);
             Controls.Add(btnOK);
             Controls.Add(gbxContrastSettings);

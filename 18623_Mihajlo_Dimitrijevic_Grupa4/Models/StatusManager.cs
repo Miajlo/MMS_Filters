@@ -113,4 +113,18 @@ public class StatusManager {
         Result.ERROR => (Color.FromArgb(220, 53, 69), Color.White),
         _ => (Color.Gray, Color.White)
     };
+
+    public void AddToHistory(OperationLog log) {
+        if (log == null) return;
+        lock (_history) {
+            _history.Add(log);
+        }
+    }
+
+    public void AddToHistory(IEnumerable<OperationLog> logs) {
+        if (logs == null) return;
+        lock (_history) {
+            _history.AddRange(logs);
+        }
+    }
 }
