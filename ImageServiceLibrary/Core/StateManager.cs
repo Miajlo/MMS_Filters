@@ -213,7 +213,7 @@ public class StateManager : IDisposable
         switch (type) {
             case FilterType.PIXELATE:
                 int pixelSize = Pixelate.GetPixelSize(FilterSettings);
-                int maxFunnyAllowed = Math.Max(CurrentImage.Width, CurrentImage.Height);
+                int maxFunnyAllowed = Math.Max(CurrentImage.Width, CurrentImage.Height) * 2;
 
                 if (pixelSize > maxFunnyAllowed) {
                     throw new PixelSizeException(
