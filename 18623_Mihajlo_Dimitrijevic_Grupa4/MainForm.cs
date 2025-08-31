@@ -11,6 +11,8 @@ namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class MainForm : Form {
     private readonly StateManager _stateManager;
     private readonly StatusManager _statusManager;
+    private readonly ToolTip _toolTip;
+
     public MainForm() {
         InitializeComponent();
         btnUndo.Enabled = false;
@@ -22,7 +24,22 @@ public partial class MainForm : Form {
 
         _statusManager = new(this);
 
+        _toolTip = new();
 
+        InitToolTips();
+    }
+
+    public void InitToolTips() {
+        _toolTip.SetToolTip(btnUndo, "Undo the last operation (Ctrl+Z)");
+        _toolTip.SetToolTip(btnRedo, "Redo the last undone operation (Ctrl+Y)");
+        _toolTip.SetToolTip(btnOpenFile, "Open file(Ctrl+O)");
+        _toolTip.SetToolTip(btnSave, "Save file(Ctrl+S)");
+        _toolTip.SetToolTip(btnSaveAs, "Save file as(Ctrl+Shift+S)");
+        _toolTip.SetToolTip(btnOptions, "Open options");
+        _toolTip.SetToolTip(btnKuwahara, "Apply Kuwahara(Ctrl+K)");
+        _toolTip.SetToolTip(btnSharpen, "Apply Sharpen(Ctrl+H)");
+        _toolTip.SetToolTip(btnContrast, "Apply Contrast(Ctrl+C)");
+        _toolTip.SetToolTip(btnPixelate, "Apply Pixelate(Ctrl+P)");
     }
 
     private void EmptyWorkspaceHandler(object sender, PaintEventArgs e) {
@@ -196,6 +213,7 @@ public partial class MainForm : Form {
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
         btnUndo.Enabled = _stateManager!.CanUndo;
         btnRedo.Enabled = _stateManager!.CanRedo;
+        btnPixelate.Enabled = _stateManager!.CanPixelate;
     }
 
     private void btnUndo_Click(object sender, EventArgs e) => UndoOperation();

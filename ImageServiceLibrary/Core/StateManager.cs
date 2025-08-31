@@ -23,10 +23,13 @@ public class StateManager : IDisposable
     public bool CanUndo => _undoStack.Count > 1;
     public bool CanRedo => _redoStack.Count > 0;
 
+    public bool CanPixelate { get; private set; }
+
     public event EventHandler? StateChanged;
     #region INIT_METHODS
     private void OnStateChanged()
     {
+        CanPixelate = !IsPixelSizeTooLarge();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -41,6 +44,7 @@ public class StateManager : IDisposable
         CurrentImage = null!;
         Dirty = false;
         ImageLoaded = false;
+        CanPixelate = true;
         StateChanged += UndoRedoManager_StateChanged;
         FilterSettings = FilterSettings.Default;
     }
@@ -78,6 +82,7 @@ public class StateManager : IDisposable
         ImagePath = imagePath;
         _undoStack.Push(new NoOperation(CurrentImage));
         FilterSettings = FilterSettings.Default;
+        OnStateChanged();
     }
 
     public void SaveCurrentImage()
@@ -172,6 +177,33 @@ public class StateManager : IDisposable
 
         OnStateChanged();
     }
+
+    /// <summary>
+    /// Returns true when the pixel size from FilterSettings would be absurdly large
+    /// for the current image (i.e. larger than maxAllowed = max(width,height) * 4).
+    /// Defensive: never throws, returns false if there is no image or settings or
+    /// Pixelate.GetPixelSize fails.
+    /// </summary>
+    private bool IsPixelSizeTooLarge() {
+        if (CurrentImage == null)
+            return false; // nothing to check => allow pixelation
+
+        try {
+            // Effective pixel size, exactly as used in pixelation
+            int pixelSize = Pixelate.GetPixelSize(FilterSettings);
+
+            // Maximum meaningful pixel size is the largest image dimension
+            int maxAllowed = Math.Max(CurrentImage.Width, CurrentImage.Height);
+
+            // Allow pixelation up to fully covering the image
+            return pixelSize >= maxAllowed;
+        }
+        catch {
+            return false; // permissive on error
+        }
+    }
+
+
     #endregion
 
     #region UNDO_REDO
@@ -212,12 +244,11 @@ public class StateManager : IDisposable
     private void UpdateFilterSettingsExecute(FilterType type) {
         switch (type) {
             case FilterType.PIXELATE:
-                int pixelSize = Pixelate.GetPixelSize(FilterSettings);
-                int maxFunnyAllowed = Math.Max(CurrentImage.Width, CurrentImage.Height) * 2;
 
-                if (pixelSize > maxFunnyAllowed) {
+                if (IsPixelSizeTooLarge()) {
+                    
                     throw new PixelSizeException(
-                             $"Whoa! Pixel size {pixelSize} is absurd for image {CurrentImage.Width}x{CurrentImage.Height}. " +
+                             $"Whoa! Pixel size {FilterSettings.CurrentPixelSize} is absurd for image {CurrentImage.Width}x{CurrentImage.Height}. " +
                              $"You've turned it into a single color.");
                 }
                 FilterSettings = FilterSettings with { CurrentPixelSize = Pixelate.GetPixelSize(FilterSettings) };
