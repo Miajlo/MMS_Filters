@@ -172,7 +172,7 @@
             Controls.Add(btnSharpen);
             Controls.Add(pbxWorkArea);
             Name = "MainForm";
-            Text = "Form1";
+            Text = "MainForm";
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).EndInit();
             ResumeLayout(false);
         }

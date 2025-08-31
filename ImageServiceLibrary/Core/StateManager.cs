@@ -12,6 +12,8 @@ public class StateManager : IDisposable
 {
     private readonly Stack<IOperation> _undoStack = new();
     private readonly Stack<IOperation> _redoStack = new();
+    private bool ThrownWarning;
+
     public Bitmap CurrentImage { get; private set; }
 
     public FilterSettings FilterSettings { get; private set; }
@@ -56,7 +58,7 @@ public class StateManager : IDisposable
 
         var imageExtension = Path.GetExtension(imagePath);
 
-        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
+        var builtinExtensions = ImageUtils.GetBuiltinImageExtensions();
 
 
 
@@ -86,7 +88,7 @@ public class StateManager : IDisposable
         if (CurrentImage == null)
             throw new InvalidOperationException("There is no current image to save.");
 
-        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
+        var builtinExtensions = ImageUtils.GetBuiltinImageExtensions();
 
         var imageExtension = Path.GetExtension(ImagePath);
 
@@ -110,7 +112,7 @@ public class StateManager : IDisposable
         if (CurrentImage == null)
             throw new InvalidOperationException("There is no current image to save.");
 
-        var builtinExtensions = ImageUtils.GetBuiltinmageExtensions();
+        var builtinExtensions = ImageUtils.GetBuiltinImageExtensions();
 
         var imageExtension = Path.GetExtension(filePath);
 
@@ -207,11 +209,17 @@ public class StateManager : IDisposable
         OnStateChanged();
     }
 
-    private void UpdateFilterSettingsExecute(FilterType type)
-    {
-        switch (type)
-        {
+    private void UpdateFilterSettingsExecute(FilterType type) {
+        switch (type) {
             case FilterType.PIXELATE:
+                int pixelSize = Pixelate.GetPixelSize(FilterSettings);
+                int maxFunnyAllowed = Math.Max(CurrentImage.Width, CurrentImage.Height);
+
+                if (pixelSize > maxFunnyAllowed) {
+                    throw new PixelSizeException(
+                             $"Whoa! Pixel size {pixelSize} is absurd for image {CurrentImage.Width}x{CurrentImage.Height}. " +
+                             $"You've turned it into a single color.");
+                }
                 FilterSettings = FilterSettings with { CurrentPixelSize = Pixelate.GetPixelSize(FilterSettings) };
                 break;
             default:
@@ -222,18 +230,15 @@ public class StateManager : IDisposable
     #endregion
 
     #region CLEANUP
-    private void ClearStack(Stack<IOperation> stack)
-    {
-        while (stack.Count > 0)
-        {
+    private void ClearStack(Stack<IOperation> stack) {
+        while (stack.Count > 0) {
             if (stack.Peek() is IDisposable disposable)
                 disposable.Dispose();
             stack.Pop();
         }
     }
 
-    public void Dispose()
-    {
+    public void Dispose() {
         CurrentImage.Dispose();
         ClearStack(_undoStack);
         ClearStack(_redoStack);

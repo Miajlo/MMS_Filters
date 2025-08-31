@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace ImageServiceLibrary.Utils; 
 public static class ImageUtils {
-    public static List<string> GetBuiltinmageExtensions() {
+    public static List<string> GetBuiltinImageExtensions() {
         var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         ImageCodecInfo[] codecs = ImageCodecInfo.GetImageEncoders();
@@ -27,5 +27,14 @@ public static class ImageUtils {
         return result;
     }
 
+    public static List<string> GetAllSupportedExtensions() {
+        var list = new List<string>(GetBuiltinImageExtensions());
+        list.AddRange(FormatManager.GetAllCustomFormats());
+        return list;
+    }
 
+    public static string GetFileDialogFilter() {
+        var extensions = GetAllSupportedExtensions();
+        return string.Join("|", extensions.Select(ext => $"{ext.TrimStart('.').ToUpper()} files (*{ext})|*{ext}"));
+    }
 }

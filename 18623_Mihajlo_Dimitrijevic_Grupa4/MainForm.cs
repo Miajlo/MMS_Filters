@@ -4,6 +4,9 @@ using Microsoft.VisualBasic.ApplicationServices;
 using ImageServiceLibrary.Models;
 using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 using ImageServiceLibrary.Core;
+using ImageServiceLibrary.Utils;
+using ImageServiceLibrary.Extensions;
+
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class MainForm : Form {
     private readonly StateManager _stateManager;
@@ -15,7 +18,7 @@ public partial class MainForm : Form {
         _stateManager = new();
         _stateManager.StateChanged += UndoRedoManager_StateChanged;
         KeyPreview = true; // Important to capture key events at the form level
-        KeyDown += Form1_KeyDown;
+        KeyDown += Form1_KeyDown!;
 
         _statusManager = new(this);
 
@@ -101,6 +104,7 @@ public partial class MainForm : Form {
         }
 
         using OpenFileDialog ofd = new();
+        ofd.Filter = ImageUtils.GetFileDialogFilter();
         if (ofd.ShowDialog() == DialogResult.OK)
             LoadImage(ofd.FileName); // your existing load method
     }
@@ -169,6 +173,11 @@ public partial class MainForm : Form {
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = _stateManager.CurrentImage;
         }
+        catch(PixelSizeException pse) {
+            operationResult = Result.ERROR;
+            description = pse.Message;
+            btnPixelate.Enabled = false;
+        }
         catch (Exception ex) {
             operationResult = Result.ERROR;
             description = ex.Message; // optional: include more details
@@ -189,7 +198,11 @@ public partial class MainForm : Form {
         btnRedo.Enabled = _stateManager!.CanRedo;
     }
 
-    private void btnUndo_Click(object sender, EventArgs e) {
+    private void btnUndo_Click(object sender, EventArgs e) => UndoOperation();
+    //108MB
+    private void btnRedo_Click(object sender, EventArgs e) => RedoOperation();
+
+    private void UndoOperation() {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Result operationResult = Result.SUCCESS;
         string description = "-";
@@ -202,6 +215,9 @@ public partial class MainForm : Form {
             }
 
             _stateManager.Undo();
+
+            if (!btnPixelate.Enabled)
+                btnPixelate.Enabled = true;
 
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = _stateManager.CurrentImage;
@@ -221,8 +237,8 @@ public partial class MainForm : Form {
             _statusManager.Enqueue(log);
         }
     }
-    //108MB
-    private void btnRedo_Click(object sender, EventArgs e) {
+
+    private void RedoOperation() {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Result operationResult = Result.SUCCESS;
         string description = "-";
@@ -273,6 +289,26 @@ public partial class MainForm : Form {
                 case Keys.R:
                     RemoveImage();
                     break;
+                case Keys.K:
+                    ExecuteFilter(FilterType.KUWAHARA);
+                    break;
+                case Keys.C:
+                    ExecuteFilter(FilterType.CONTRAST);
+                    break;
+                case Keys.P:
+                    ExecuteFilter(FilterType.PIXELATE);
+                    break;
+                case Keys.H:
+                    ExecuteFilter(FilterType.SHARPEN);
+                    break;
+                case Keys.Z:
+                    UndoOperation();
+                    break;
+                case Keys.Y:
+                    RedoOperation();
+                    break;
+                default:
+                    break;
                     // Add more Ctrl-only shortcuts here
             }
         }
@@ -314,7 +350,8 @@ public partial class MainForm : Form {
     }
 
     private void SaveCurrentImageAs() {
-        using SaveFileDialog sfd = new();
+        using SaveFileDialog sfd = new();        
+        sfd.Filter = ImageUtils.GetFileDialogFilter();
         if (sfd.ShowDialog() != DialogResult.OK) {
             var log = new OperationLog(
                     "SAVE FILE",

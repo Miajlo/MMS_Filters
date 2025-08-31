@@ -115,7 +115,6 @@ public class StatusManager {
     };
 
     public void AddToHistory(OperationLog log) {
-        if (log == null) return;
         lock (_history) {
             _history.Add(log);
         }

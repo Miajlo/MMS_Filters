@@ -1,14 +1,10 @@
 ﻿using ImageServiceLibrary.Interfaces;
-using System;
 using System.Buffers;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using ImageServiceLibrary.Models;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
-using System.Numerics;
 
 namespace ImageServiceLibrary.Operations;
 
@@ -77,7 +73,7 @@ public sealed unsafe class Kuwahara : NonLinearOperation {
             }
 
             const int WINDOW_THRESHOLD = 9;
-            const int TILE_SIZE = 64; // Process in tiles for better cache locality
+            
 
             if (Settings.KuwaharaWindowSize <= WINDOW_THRESHOLD) {
                 ProcessSmallWindow32(srcPtr, dstPtr, width, height, stride, halfWindow, xBounds);

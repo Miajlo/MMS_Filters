@@ -17,7 +17,7 @@ public readonly record struct FilterSettings {
         PixelModifier = 2;
         CurrentPixelSize = 2;
         ContrastFactor = 1.0f;
-        KuwaharaWindowSize = 27;
+        KuwaharaWindowSize = 5;
     }
 
     // Optional full constructor if you want to override
