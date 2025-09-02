@@ -11,6 +11,7 @@ public partial class SettingsForm : Form {
     public SettingsForm(FilterSettings previoisSettings) {
         InitializeComponent();
         cbxPixelSizeMode.DataSource = Enum.GetValues(typeof(PixelSizeMode));
+        cbxKernelShape.DataSource = Enum.GetValues(typeof(KernelShape));
         nudPixelSizeModifier.Minimum = 1;       // always at least 1
 
         _statusManager = new(this, 1000);
@@ -21,7 +22,7 @@ public partial class SettingsForm : Form {
 
         InitControlValues();
      
-        UpdateNumericUpDownLimits();
+        UpdatePixelModiferLimits();
     }
 
     private void InitControls() {
@@ -31,11 +32,13 @@ public partial class SettingsForm : Form {
         nudPixelSizeModifier.Value = PreviousSettings.PixelModifier;
         nudPixelSizeModifier.Increment = 1;
         nudPixelSizeModifier.DecimalPlaces = 0;
-        nudSharpenMiddleFactor.Minimum = FilterSettingsLimits.MinSharpenMiddleFactor;
+        nudSharpenMiddleFactor.Minimum = (decimal)FilterSettingsLimits.MinSharpenMiddleFactor;
         nudSharpenMiddleFactor.Maximum = FilterSettingsLimits.MaxSharpenMiddleFactor;
         nudKuwaharaWindowSize.Minimum = FilterSettingsLimits.MinKuwaharaWindowSize;
         nudSharpenKernelSize.Minimum = FilterSettingsLimits.MinSharpenKernelSize;
         nudContrastFactor.Minimum = (decimal)FilterSettingsLimits.MinContrastFactor;
+        nudChebyshevOrder.Minimum = FilterSettingsLimits.MinSharpenChebyshevOrder;
+        nudChebyshevOrder.Maximum = FilterSettingsLimits.MaxSharpenChebyshevOrder;
         nudSharpenKernelSize.Increment = 2;
         nudKuwaharaWindowSize.Increment = 2;
 
@@ -51,25 +54,29 @@ public partial class SettingsForm : Form {
         nudContrastFactor.Value = (decimal)PreviousSettings.ContrastFactor;
         nudSharpenKernelSize.Value = PreviousSettings.SharpenKernelSize;
         nudKuwaharaWindowSize.Value = PreviousSettings.KuwaharaWindowSize;
-        nudSharpenMiddleFactor.Value = PreviousSettings.SharpenIntensity;
+        nudSharpenMiddleFactor.Value = (decimal)PreviousSettings.SharpenIntensity;
+        nudChebyshevOrder.Value = PreviousSettings.SharpenChebyshevOrder;
+        cbxKernelShape.SelectedItem = PreviousSettings.SharpenKernelShape;
+        chxNormlizeKernel.Checked = PreviousSettings.SharpenNormalize;
     }
 
     // Event handler to adjust NumericUpDown when mode changes
     private void CbxPixelSizeMode_SelectedIndexChanged(object? sender, EventArgs e) {
-        UpdateNumericUpDownLimits();
+        UpdatePixelModiferLimits();
     }
 
-    private void UpdateNumericUpDownLimits() {        
+    private void UpdatePixelModiferLimits() {        
         // Ensure the current value is within the new limits
         if (nudPixelSizeModifier.Value < nudPixelSizeModifier.Minimum)
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Minimum;
         else if (nudPixelSizeModifier.Value > nudPixelSizeModifier.Maximum)
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Maximum;
     }
+    
 
     private void btnOK_Click(object sender, EventArgs e) {
         int sharpenKernelSize = (int)nudSharpenKernelSize.Value;
-        int middleFactor = (int)nudSharpenMiddleFactor.Value;
+        float middleFactor = (float)nudSharpenMiddleFactor.Value;
         if (cbxPixelSizeMode.SelectedItem != null && !Enum.IsDefined(typeof(PixelSizeMode), (PixelSizeMode)cbxPixelSizeMode.SelectedItem))
             return;
         PixelSizeMode pixelSizeMode = (PixelSizeMode)cbxPixelSizeMode.SelectedItem!;
@@ -77,7 +84,11 @@ public partial class SettingsForm : Form {
         float contrastFactor = (float)nudContrastFactor.Value;
         int kuwaharaWindowSize = (int)nudKuwaharaWindowSize.Value;
         int pixelSize = PreviousSettings.CurrentPixelSize;
-        FilterSettings setting = new FilterSettings(sharpenKernelSize, middleFactor, pixelSizeMode, pixelModifier, pixelSize, contrastFactor, kuwaharaWindowSize);
+        KernelShape kernelShape = (KernelShape)cbxKernelShape.SelectedItem!;
+        bool normalize = chxNormlizeKernel.Checked;
+        byte chebushevOrder = (byte)nudChebyshevOrder.Value;
+        FilterSettings setting = new FilterSettings(sharpenKernelSize, middleFactor, kernelShape, normalize, chebushevOrder,
+                                                    pixelSizeMode, pixelModifier, pixelSize, contrastFactor, kuwaharaWindowSize);
 
         var settingsCheckResult = FilterSettings.GetInvalidSettings(setting);
 

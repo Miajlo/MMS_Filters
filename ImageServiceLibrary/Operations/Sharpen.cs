@@ -37,7 +37,9 @@ public sealed class Sharpen : NonLinearOperation {
     private unsafe Bitmap ApplyOptimized24bpp(Bitmap source) {
         Bitmap result = new Bitmap(source.Width, source.Height, PixelFormat.Format24bppRgb);
         int kernelSize = Settings.SharpenKernelSize;
-        int[,] kernel = ImageFilterUtils.CreateSharpenKernel(kernelSize, Settings.SharpenIntensity);
+        float[,] kernel = ImageFilterUtils.CreateSharpenKernel(kernelSize, Settings.SharpenKernelShape, 
+                                                            Settings.SharpenIntensity, Settings.SharpenNormalize,
+                                                            Settings.SharpenChebyshevOrder);
 
         BitmapData srcData = source.LockBits(
             new Rectangle(0, 0, source.Width, source.Height),
@@ -72,7 +74,9 @@ public sealed class Sharpen : NonLinearOperation {
     private unsafe Bitmap ApplyOptimized32bpp(Bitmap source, bool hasAlpha) {
         Bitmap result = new Bitmap(source.Width, source.Height, source.PixelFormat);
         int kernelSize = Settings.SharpenKernelSize;
-        int[,] kernel = ImageFilterUtils.CreateSharpenKernel(kernelSize, Settings.SharpenIntensity);
+        float[,] kernel = ImageFilterUtils.CreateSharpenKernel(kernelSize, Settings.SharpenKernelShape,
+                                                            Settings.SharpenIntensity, Settings.SharpenNormalize,
+                                                            Settings.SharpenChebyshevOrder);
 
         BitmapData srcData = source.LockBits(
             new Rectangle(0, 0, source.Width, source.Height),
@@ -111,9 +115,9 @@ public sealed class Sharpen : NonLinearOperation {
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static (int weight, int offset)[] PrecomputeKernelData(int[,] kernel, int radius, int stride, int bytesPerPixel) {
+    private static (float weight, int offset)[] PrecomputeKernelData(float[,] kernel, int radius, int stride, int bytesPerPixel) {
         int kernelSize = kernel.GetLength(0);
-        var kernelData = new (int weight, int offset)[kernelSize * kernelSize];
+        var kernelData = new (float weight, int offset)[kernelSize * kernelSize];
         int idx = 0;
 
         for (int ky = -radius; ky <= radius; ky++) {
@@ -131,7 +135,7 @@ public sealed class Sharpen : NonLinearOperation {
 
     private unsafe void ProcessTiled(
         byte* srcPtr, byte* dstPtr, int stride, int width, int height, int radius,
-        int tileWidth, int tileHeight, (int weight, int offset)[] kernelData,
+        int tileWidth, int tileHeight, (float weight, int offset)[] kernelData,
         ProcessPixelsDelegate processPixels) {
 
         int effectiveHeight = height - 2 * radius;
@@ -160,12 +164,12 @@ public sealed class Sharpen : NonLinearOperation {
     private unsafe delegate void ProcessPixelsDelegate(
         byte* srcPtr, byte* dstPtr, int stride,
         int startX, int endX, int startY, int endY,
-        (int weight, int offset)[] kernelData);
+        (float weight, int offset)[] kernelData);
 
     private unsafe void Process24bppPixels(
         byte* srcPtr, byte* dstPtr, int stride,
         int startX, int endX, int startY, int endY,
-        (int weight, int offset)[] kernelData) {
+        (float weight, int offset)[] kernelData) {
 
         int kernelLength = kernelData.Length;
 
@@ -197,15 +201,15 @@ public sealed class Sharpen : NonLinearOperation {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private unsafe void Process4Pixels24bpp(
         byte* srcRow, byte* dstRow, int x,
-        (int weight, int offset)[] kernelData, int kernelLength) {
+        (float weight, int offset)[] kernelData, int kernelLength) {
 
         int x0 = x * 3, x1 = x0 + 3, x2 = x1 + 3, x3 = x2 + 3;
 
-        // Initialize accumulators
-        int b0 = 0, g0 = 0, r0 = 0;
-        int b1 = 0, g1 = 0, r1 = 0;
-        int b2 = 0, g2 = 0, r2 = 0;
-        int b3 = 0, g3 = 0, r3 = 0;
+        // Initialize accumulators - using float for precision
+        float b0 = 0f, g0 = 0f, r0 = 0f;
+        float b1 = 0f, g1 = 0f, r1 = 0f;
+        float b2 = 0f, g2 = 0f, r2 = 0f;
+        float b3 = 0f, g3 = 0f, r3 = 0f;
 
         // Unroll kernel application
         for (int k = 0; k < kernelLength; k++) {
@@ -244,10 +248,10 @@ public sealed class Sharpen : NonLinearOperation {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private unsafe void ProcessSinglePixel24bpp(
         byte* srcRow, byte* dstRow, int x,
-        (int weight, int offset)[] kernelData, int kernelLength) {
+        (float weight, int offset)[] kernelData, int kernelLength) {
 
         int x3 = x * 3;
-        int b = 0, g = 0, r = 0;
+        float b = 0f, g = 0f, r = 0f;
 
         for (int k = 0; k < kernelLength; k++) {
             var (weight, offset) = kernelData[k];
@@ -265,7 +269,7 @@ public sealed class Sharpen : NonLinearOperation {
     private unsafe void Process32bppPixels(
         byte* srcPtr, byte* dstPtr, int stride,
         int startX, int endX, int startY, int endY,
-        (int weight, int offset)[] kernelData) {
+        (float weight, int offset)[] kernelData) {
 
         int kernelLength = kernelData.Length;
 
@@ -296,7 +300,7 @@ public sealed class Sharpen : NonLinearOperation {
     private unsafe void Process32bppPixelsWithAlpha(
         byte* srcPtr, byte* dstPtr, int stride,
         int startX, int endX, int startY, int endY,
-        (int weight, int offset)[] kernelData) {
+        (float weight, int offset)[] kernelData) {
 
         int kernelLength = kernelData.Length;
 
@@ -326,15 +330,15 @@ public sealed class Sharpen : NonLinearOperation {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private unsafe void Process4Pixels32bpp(
         byte* srcRow, byte* dstRow, int x,
-        (int weight, int offset)[] kernelData, int kernelLength, bool hasAlpha) {
+        (float weight, int offset)[] kernelData, int kernelLength, bool hasAlpha) {
 
         // Use bit shift for faster multiplication
         int x0 = x << 2, x1 = x0 + 4, x2 = x1 + 4, x3 = x2 + 4;
 
-        int b0 = 0, g0 = 0, r0 = 0;
-        int b1 = 0, g1 = 0, r1 = 0;
-        int b2 = 0, g2 = 0, r2 = 0;
-        int b3 = 0, g3 = 0, r3 = 0;
+        float b0 = 0f, g0 = 0f, r0 = 0f;
+        float b1 = 0f, g1 = 0f, r1 = 0f;
+        float b2 = 0f, g2 = 0f, r2 = 0f;
+        float b3 = 0f, g3 = 0f, r3 = 0f;
 
         // Preserve alpha if needed
         byte a0 = hasAlpha ? srcRow[x0 + 3] : (byte)255;
@@ -367,10 +371,10 @@ public sealed class Sharpen : NonLinearOperation {
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private unsafe void ProcessSinglePixel32bpp(
         byte* srcRow, byte* dstRow, int x,
-        (int weight, int offset)[] kernelData, int kernelLength, bool hasAlpha) {
+        (float weight, int offset)[] kernelData, int kernelLength, bool hasAlpha) {
 
         int x4 = x << 2;
-        int b = 0, g = 0, r = 0;
+        float b = 0f, g = 0f, r = 0f;
         byte a = hasAlpha ? srcRow[x4 + 3] : (byte)255;
 
         for (int k = 0; k < kernelLength; k++) {
@@ -386,10 +390,11 @@ public sealed class Sharpen : NonLinearOperation {
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte ClampToByte(int value) {
-        // Branchless clamping using bit manipulation
-        // This avoids conditional branches in the CPU pipeline
-        return (byte)((value | ((255 - value) >> 31)) & ~(value >> 31));
+    private static byte ClampToByte(float value) {
+        // Clamp float to byte range [0, 255]
+        if (value <= 0f) return 0;
+        if (value >= 255f) return 255;
+        return (byte)(value + 0.5f); // Round to nearest
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

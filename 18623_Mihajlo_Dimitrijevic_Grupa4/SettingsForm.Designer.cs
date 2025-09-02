@@ -29,6 +29,12 @@
             nudPixelSizeModifier = new NumericUpDown();
             cbxPixelSizeMode = new ComboBox();
             gbxSharpenOptions = new GroupBox();
+            nudChebyshevOrder = new NumericUpDown();
+            lblChebyshevOrder = new Label();
+            chxNormlizeKernel = new CheckBox();
+            cbxKernelShape = new ComboBox();
+            label2 = new Label();
+            lblKernelShape = new Label();
             lblMiddleFactor = new Label();
             lblKernelSize = new Label();
             nudSharpenMiddleFactor = new NumericUpDown();
@@ -44,6 +50,7 @@
             gbxPixelate.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)nudPixelSizeModifier).BeginInit();
             gbxSharpenOptions.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)nudChebyshevOrder).BeginInit();
             ((System.ComponentModel.ISupportInitialize)nudSharpenMiddleFactor).BeginInit();
             ((System.ComponentModel.ISupportInitialize)nudSharpenKernelSize).BeginInit();
             gbxKuwaharaSettings.SuspendLayout();
@@ -60,7 +67,7 @@
             gbxPixelate.Controls.Add(cbxPixelSizeMode);
             gbxPixelate.Location = new Point(12, 12);
             gbxPixelate.Name = "gbxPixelate";
-            gbxPixelate.Size = new Size(371, 221);
+            gbxPixelate.Size = new Size(371, 242);
             gbxPixelate.TabIndex = 0;
             gbxPixelate.TabStop = false;
             gbxPixelate.Text = "Pixelate Settings";
@@ -92,6 +99,7 @@
             // 
             // cbxPixelSizeMode
             // 
+            cbxPixelSizeMode.DropDownStyle = ComboBoxStyle.DropDownList;
             cbxPixelSizeMode.FormattingEnabled = true;
             cbxPixelSizeMode.Location = new Point(192, 56);
             cbxPixelSizeMode.Name = "cbxPixelSizeMode";
@@ -100,30 +108,90 @@
             // 
             // gbxSharpenOptions
             // 
+            gbxSharpenOptions.Controls.Add(nudChebyshevOrder);
+            gbxSharpenOptions.Controls.Add(lblChebyshevOrder);
+            gbxSharpenOptions.Controls.Add(chxNormlizeKernel);
+            gbxSharpenOptions.Controls.Add(cbxKernelShape);
+            gbxSharpenOptions.Controls.Add(label2);
+            gbxSharpenOptions.Controls.Add(lblKernelShape);
             gbxSharpenOptions.Controls.Add(lblMiddleFactor);
             gbxSharpenOptions.Controls.Add(lblKernelSize);
             gbxSharpenOptions.Controls.Add(nudSharpenMiddleFactor);
             gbxSharpenOptions.Controls.Add(nudSharpenKernelSize);
             gbxSharpenOptions.Location = new Point(400, 12);
             gbxSharpenOptions.Name = "gbxSharpenOptions";
-            gbxSharpenOptions.Size = new Size(366, 221);
+            gbxSharpenOptions.Size = new Size(366, 242);
             gbxSharpenOptions.TabIndex = 1;
             gbxSharpenOptions.TabStop = false;
             gbxSharpenOptions.Text = "Sharpen Settings";
             // 
+            // nudChebyshevOrder
+            // 
+            nudChebyshevOrder.Location = new Point(198, 195);
+            nudChebyshevOrder.Name = "nudChebyshevOrder";
+            nudChebyshevOrder.Size = new Size(150, 27);
+            nudChebyshevOrder.TabIndex = 9;
+            // 
+            // lblChebyshevOrder
+            // 
+            lblChebyshevOrder.AutoSize = true;
+            lblChebyshevOrder.Location = new Point(18, 199);
+            lblChebyshevOrder.Name = "lblChebyshevOrder";
+            lblChebyshevOrder.Size = new Size(122, 20);
+            lblChebyshevOrder.TabIndex = 8;
+            lblChebyshevOrder.Text = "Chebyshev order:";
+            // 
+            // chxNormlizeKernel
+            // 
+            chxNormlizeKernel.AutoSize = true;
+            chxNormlizeKernel.Checked = true;
+            chxNormlizeKernel.CheckState = CheckState.Checked;
+            chxNormlizeKernel.Location = new Point(326, 155);
+            chxNormlizeKernel.Name = "chxNormlizeKernel";
+            chxNormlizeKernel.Size = new Size(18, 17);
+            chxNormlizeKernel.TabIndex = 7;
+            chxNormlizeKernel.UseVisualStyleBackColor = true;
+            // 
+            // cbxKernelShape
+            // 
+            cbxKernelShape.DropDownStyle = ComboBoxStyle.DropDownList;
+            cbxKernelShape.FormattingEnabled = true;
+            cbxKernelShape.Location = new Point(198, 111);
+            cbxKernelShape.Name = "cbxKernelShape";
+            cbxKernelShape.Size = new Size(151, 28);
+            cbxKernelShape.TabIndex = 6;
+            // 
+            // label2
+            // 
+            label2.AutoSize = true;
+            label2.Location = new Point(18, 152);
+            label2.Name = "label2";
+            label2.Size = new Size(81, 20);
+            label2.TabIndex = 5;
+            label2.Text = "Normalize:";
+            // 
+            // lblKernelShape
+            // 
+            lblKernelShape.AutoSize = true;
+            lblKernelShape.Location = new Point(17, 114);
+            lblKernelShape.Name = "lblKernelShape";
+            lblKernelShape.Size = new Size(97, 20);
+            lblKernelShape.TabIndex = 4;
+            lblKernelShape.Text = "Kernel shape:";
+            // 
             // lblMiddleFactor
             // 
             lblMiddleFactor.AutoSize = true;
-            lblMiddleFactor.Location = new Point(20, 108);
+            lblMiddleFactor.Location = new Point(18, 73);
             lblMiddleFactor.Name = "lblMiddleFactor";
-            lblMiddleFactor.Size = new Size(102, 20);
+            lblMiddleFactor.Size = new Size(67, 20);
             lblMiddleFactor.TabIndex = 3;
-            lblMiddleFactor.Text = "Middle factor:";
+            lblMiddleFactor.Text = "Intensity:";
             // 
             // lblKernelSize
             // 
             lblKernelSize.AutoSize = true;
-            lblKernelSize.Location = new Point(18, 44);
+            lblKernelSize.Location = new Point(16, 35);
             lblKernelSize.Name = "lblKernelSize";
             lblKernelSize.Size = new Size(83, 20);
             lblKernelSize.TabIndex = 2;
@@ -131,7 +199,8 @@
             // 
             // nudSharpenMiddleFactor
             // 
-            nudSharpenMiddleFactor.Location = new Point(194, 109);
+            nudSharpenMiddleFactor.DecimalPlaces = 4;
+            nudSharpenMiddleFactor.Location = new Point(195, 66);
             nudSharpenMiddleFactor.Maximum = new decimal(new int[] { 16, 0, 0, 0 });
             nudSharpenMiddleFactor.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             nudSharpenMiddleFactor.Name = "nudSharpenMiddleFactor";
@@ -141,7 +210,7 @@
             // 
             // nudSharpenKernelSize
             // 
-            nudSharpenKernelSize.Location = new Point(194, 44);
+            nudSharpenKernelSize.Location = new Point(194, 33);
             nudSharpenKernelSize.Minimum = new decimal(new int[] { 3, 0, 0, 0 });
             nudSharpenKernelSize.Name = "nudSharpenKernelSize";
             nudSharpenKernelSize.Size = new Size(150, 27);
@@ -152,7 +221,7 @@
             // 
             gbxKuwaharaSettings.Controls.Add(lblKuwaharaWidowSize);
             gbxKuwaharaSettings.Controls.Add(nudKuwaharaWindowSize);
-            gbxKuwaharaSettings.Location = new Point(12, 263);
+            gbxKuwaharaSettings.Location = new Point(12, 282);
             gbxKuwaharaSettings.Name = "gbxKuwaharaSettings";
             gbxKuwaharaSettings.Size = new Size(371, 114);
             gbxKuwaharaSettings.TabIndex = 2;
@@ -179,9 +248,9 @@
             // 
             gbxContrastSettings.Controls.Add(lblContrastFactor);
             gbxContrastSettings.Controls.Add(nudContrastFactor);
-            gbxContrastSettings.Location = new Point(400, 252);
+            gbxContrastSettings.Location = new Point(400, 282);
             gbxContrastSettings.Name = "gbxContrastSettings";
-            gbxContrastSettings.Size = new Size(366, 125);
+            gbxContrastSettings.Size = new Size(366, 114);
             gbxContrastSettings.TabIndex = 3;
             gbxContrastSettings.TabStop = false;
             gbxContrastSettings.Text = "Contrast Settings";
@@ -207,7 +276,7 @@
             // btnOK
             // 
             btnOK.DialogResult = DialogResult.OK;
-            btnOK.Location = new Point(558, 383);
+            btnOK.Location = new Point(527, 402);
             btnOK.Name = "btnOK";
             btnOK.Size = new Size(94, 29);
             btnOK.TabIndex = 4;
@@ -217,7 +286,7 @@
             // 
             // btnCencel
             // 
-            btnCencel.Location = new Point(658, 383);
+            btnCencel.Location = new Point(658, 402);
             btnCencel.Name = "btnCencel";
             btnCencel.Size = new Size(94, 29);
             btnCencel.TabIndex = 5;
@@ -228,7 +297,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 475);
+            ClientSize = new Size(800, 484);
             Controls.Add(btnCencel);
             Controls.Add(btnOK);
             Controls.Add(gbxContrastSettings);
@@ -242,6 +311,7 @@
             ((System.ComponentModel.ISupportInitialize)nudPixelSizeModifier).EndInit();
             gbxSharpenOptions.ResumeLayout(false);
             gbxSharpenOptions.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)nudChebyshevOrder).EndInit();
             ((System.ComponentModel.ISupportInitialize)nudSharpenMiddleFactor).EndInit();
             ((System.ComponentModel.ISupportInitialize)nudSharpenKernelSize).EndInit();
             gbxKuwaharaSettings.ResumeLayout(false);
@@ -273,5 +343,11 @@
         private Label lblKernelSize;
         private Button btnOK;
         private Button btnCencel;
+        private ComboBox cbxKernelShape;
+        private Label label2;
+        private Label lblKernelShape;
+        private CheckBox chxNormlizeKernel;
+        private Label lblChebyshevOrder;
+        private NumericUpDown nudChebyshevOrder;
     }
 }
