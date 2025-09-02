@@ -37,6 +37,9 @@ public sealed unsafe class Kuwahara : NonLinearOperation {
     protected override unsafe Bitmap ApplyInternal(Bitmap input) {
         if (input == null) throw new ArgumentNullException(nameof(input));
 
+        if (Settings.KuwaharaWindowSize < FilterSettingsLimits.MinKuwaharaWindowSize)
+            throw new InvalidOperationException($"Cannot apply kuwahara for window size {Settings.KuwaharaWindowSize}");
+
         var rect = new Rectangle(0, 0, input.Width, input.Height);
 
         // Process different formats without cloning

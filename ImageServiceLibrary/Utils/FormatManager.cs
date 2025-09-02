@@ -1,4 +1,5 @@
 ﻿using ImageServiceLibrary.Interfaces;
+using ImageServiceLibrary.CustomFormats;
 using System.Diagnostics.CodeAnalysis;
 
 namespace ImageServiceLibrary.Utils;
@@ -10,7 +11,7 @@ public static class FormatManager {
     static FormatManager() {
         // Register all supported formats
         RegisterFormat(new FWCA());
-        
+        RegisterFormat(new TTST());
     }
 
     public static bool IsSupportedCustomExtension(string extension) 

@@ -7,8 +7,10 @@ using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using ImageServiceLibrary.Core;
 
-namespace ImageServiceLibrary {
-    public sealed unsafe class FWCA : ICustomImageFormat {
+namespace ImageServiceLibrary.CustomFormats
+{
+    public sealed unsafe class FWCA : ICustomImageFormat
+    {
         private const string Magic = "FWCA";
         private const byte DownsamplingMode = 1; // 4:2:0
 
@@ -20,13 +22,15 @@ namespace ImageServiceLibrary {
         private byte[] U = Array.Empty<byte>();
         private byte[] V = Array.Empty<byte>();
 
-        public FWCA() {
+        public FWCA()
+        {
             // nothing to do
         }
 
         // Forward: Bitmap -> Y plane full res, U/V per 2x2 block (4:2:0)
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        public void FromBitmap(Bitmap bmp) {
+        public void FromBitmap(Bitmap bmp)
+        {
             if (bmp is null) throw new ArgumentNullException(nameof(bmp));
 
             Width = bmp.Width;
@@ -46,15 +50,18 @@ namespace ImageServiceLibrary {
             var rect = new Rectangle(0, 0, Width, Height);
             BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
 
-            try {
+            try
+            {
                 byte* scan0 = (byte*)data.Scan0;
                 int stride = data.Stride;
 
                 // Convert each pixel to Y, Ufull, Vfull (BT.601 / JPEG-like)
-                Parallel.For(0, Height, y => {
+                Parallel.For(0, Height, y =>
+                {
                     byte* row = scan0 + y * stride;
                     int yOffset = y * Width;
-                    for (int x = 0; x < Width; x++) {
+                    for (int x = 0; x < Width; x++)
+                    {
                         byte* p = row + x * 3;
                         // p[0]=B, p[1]=G, p[2]=R
                         float r = p[2];
@@ -79,12 +86,14 @@ namespace ImageServiceLibrary {
                 });
 
                 // Now downsample Ufull / Vfull into U / V by 2x2 block averaging
-                Parallel.For(0, uvHeight, uvY => {
+                Parallel.For(0, uvHeight, uvY =>
+                {
                     int y0 = uvY * 2;
                     int y1 = Math.Min(y0 + 1, Height - 1);
                     int uvOffset = uvY * uvWidth;
 
-                    for (int uvX = 0; uvX < uvWidth; uvX++) {
+                    for (int uvX = 0; uvX < uvWidth; uvX++)
+                    {
                         int x0 = uvX * 2;
                         int x1 = Math.Min(x0 + 1, Width - 1);
 
@@ -97,18 +106,21 @@ namespace ImageServiceLibrary {
                         uSum += Ufull[idx00]; vSum += Vfull[idx00]; count++;
 
                         // (y0,x1)
-                        if (x1 != x0) {
+                        if (x1 != x0)
+                        {
                             int idx10 = y0 * Width + x1;
                             uSum += Ufull[idx10]; vSum += Vfull[idx10]; count++;
                         }
 
                         // (y1,x0)
-                        if (y1 != y0) {
+                        if (y1 != y0)
+                        {
                             int idx01 = y1 * Width + x0;
                             uSum += Ufull[idx01]; vSum += Vfull[idx01]; count++;
 
                             // (y1,x1)
-                            if (x1 != x0) {
+                            if (x1 != x0)
+                            {
                                 int idx11 = y1 * Width + x1;
                                 uSum += Ufull[idx11]; vSum += Vfull[idx11]; count++;
                             }
@@ -129,14 +141,16 @@ namespace ImageServiceLibrary {
                     }
                 });
             }
-            finally {
+            finally
+            {
                 bmp.UnlockBits(data);
             }
         }
 
         // Save format: magic(4), width(int), height(int), downsampling(byte)
         // then for each plane: originalLen(int), compressedLen(int), treeLen(int), treeBytes, compressedBytes
-        public void Save(string filename) {
+        public void Save(string filename)
+        {
             using var fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None);
             using var bw = new BinaryWriter(fs);
 
@@ -177,7 +191,8 @@ namespace ImageServiceLibrary {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Load(string filename) {
+        public void Load(string filename)
+        {
             using var fs = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read);
             using var br = new BinaryReader(fs);
 
@@ -225,7 +240,8 @@ namespace ImageServiceLibrary {
 
         // ToBitmap: reconstruct using 4:2:0 U/V (U/V have uvWidth * uvHeight length)
         [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-        public Bitmap ToBitmap() {
+        public Bitmap ToBitmap()
+        {
             if (Width <= 0 || Height <= 0) throw new InvalidOperationException("Invalid image dimensions.");
 
             int uvWidth = (Width + 1) / 2;
@@ -240,18 +256,21 @@ namespace ImageServiceLibrary {
             var rect = new Rectangle(0, 0, Width, Height);
             BitmapData data = bmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
 
-            try {
+            try
+            {
                 byte* scan0 = (byte*)data.Scan0;
                 int stride = data.Stride;
 
                 // reconstruct rows in parallel
-                Parallel.For(0, Height, y => {
+                Parallel.For(0, Height, y =>
+                {
                     byte* row = scan0 + y * stride;
                     int yOffset = y * Width;
                     int uvY = y / 2;
                     int uvYOffset = uvY * uvWidth;
 
-                    for (int x = 0; x < Width; x++) {
+                    for (int x = 0; x < Width; x++)
+                    {
                         int px = x;
                         int yIdx = yOffset + px;
                         int uvX = px / 2;
@@ -282,7 +301,8 @@ namespace ImageServiceLibrary {
                     }
                 });
             }
-            finally {
+            finally
+            {
                 bmp.UnlockBits(data);
             }
 

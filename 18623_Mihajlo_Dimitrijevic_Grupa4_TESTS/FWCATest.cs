@@ -3,7 +3,8 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using Xunit;
-using ImageServiceLibrary; // adjust if your namespace differs
+using ImageServiceLibrary;
+using ImageServiceLibrary.CustomFormats; // adjust if your namespace differs
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4_TESTS {
     public class FWGATests : IDisposable {

@@ -1,6 +1,3 @@
-using System.Drawing.Imaging;
-using ImageServiceLibrary.Operations;
-using Microsoft.VisualBasic.ApplicationServices;
 using ImageServiceLibrary.Models;
 using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 using ImageServiceLibrary.Core;
@@ -20,7 +17,7 @@ public partial class MainForm : Form {
         _stateManager = new();
         _stateManager.StateChanged += UndoRedoManager_StateChanged;
         KeyPreview = true; // Important to capture key events at the form level
-        KeyDown += Form1_KeyDown!;
+        KeyDown += MainForm_KeyDown;
 
         _statusManager = new(this);
 
@@ -289,7 +286,10 @@ public partial class MainForm : Form {
         }
     }
 
-    private void Form1_KeyDown(object sender, KeyEventArgs e) {
+    private void MainForm_KeyDown(object? sender, KeyEventArgs e) {
+        if (sender is null)
+            return;
+
         if (e.Control && e.Shift && e.KeyCode == Keys.S) {
             SaveCurrentImageAs(); // Ctrl+Shift+S
             return; // exit so it doesn’t trigger the next switch

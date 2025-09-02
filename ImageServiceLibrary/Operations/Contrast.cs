@@ -1,118 +1,140 @@
-﻿using ImageServiceLibrary.Interfaces;
+﻿using ImageServiceLibrary.Extensions;
+using ImageServiceLibrary.Interfaces;
 using ImageServiceLibrary.Models;
-using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
-using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
-
-
 
 namespace ImageServiceLibrary.Operations;
+
 public sealed unsafe class Contrast : NonLinearOperation {
     public override FilterType Type => FilterType.CONTRAST;
 
     public Contrast(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
     protected override Bitmap ApplyInternal(Bitmap source) {
-        Bitmap result = new Bitmap(source.Width, source.Height);
+        // Support both 24-bit and 32-bit formats
+        PixelFormat pixelFormat = source.PixelFormat;
 
-        BitmapData srcData = source.LockBits(
+        var (converted, needsDisposal) = source.EnsureSupportedFormat();
+
+        BitmapData data = converted.LockBits(
             new Rectangle(0, 0, source.Width, source.Height),
-            ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-        BitmapData dstData = result.LockBits(
-            new Rectangle(0, 0, result.Width, result.Height),
-            ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            ImageLockMode.ReadWrite, pixelFormat);
 
-        int stride = srcData.Stride;
-        int width = source.Width;
-        int height = source.Height;
-
-        unsafe {
-            byte* srcPtr = (byte*)srcData.Scan0;
-            byte* dstPtr = (byte*)dstData.Scan0;
-
-            // Tile processing for cache efficiency
-            int tileHeight = 32;
-            int tileWidth = 128;
-
-            int numTilesY = (height + tileHeight - 1) / tileHeight;
-            int numTilesX = (width + tileWidth - 1) / tileWidth;
-
-            int totalTiles = numTilesY * numTilesX;
-            int optimalParallelism = Math.Min(6, Math.Max(2, totalTiles / 4));
-
-            ParallelOptions options = new ParallelOptions {
-                MaxDegreeOfParallelism = optimalParallelism
-            };
-
-            Parallel.For(0, totalTiles, options, tileIdx => {
-                int tileY = tileIdx / numTilesX;
-                int tileX = tileIdx % numTilesX;
-
-                int startY = tileY * tileHeight;
-                int endY = Math.Min(startY + tileHeight, height);
-                int startX = tileX * tileWidth;
-                int endX = Math.Min(startX + tileWidth, width);
-
-                for (int y = startY; y < endY; y++) {
-                    int offset = y * stride;
-                    byte* srcRow = srcPtr + offset;
-                    byte* dstRow = dstPtr + offset;
-
-                    int x = startX;
-                    int endX4 = endX - 3;
-
-                    // Vectorized 4-pixel loop
-                    for (; x < endX4; x += 4) {
-                        ProcessPixelQuad(srcRow, dstRow, x, Settings.ContrastFactor);
-                    }
-
-                    // Handle remainder
-                    for (; x < endX; x++) {
-                        ProcessSinglePixel(srcRow, dstRow, x, Settings.ContrastFactor);
-                    }
-                }
-            });
+        try {
+            ProcessBitmapInPlace(data, Settings.ContrastFactor);
+        }
+        finally {
+            source.UnlockBits(data);
+            if (needsDisposal)
+                source.Dispose();
         }
 
-        source.UnlockBits(srcData);
-        result.UnlockBits(dstData);
-        return result;
+        return source;
+    }
+
+    private unsafe void ProcessBitmapInPlace(BitmapData data, float contrastFactor) {
+        int stride = data.Stride;
+        int width = data.Width;
+        int height = data.Height;
+        byte* basePtr = (byte*)data.Scan0;
+
+        // Determine bytes per pixel based on format
+        int bytesPerPixel = data.PixelFormat == PixelFormat.Format24bppRgb ? 3 : 4;
+        bool hasAlpha = data.PixelFormat == PixelFormat.Format32bppArgb;
+
+        // Pre-calculate lookup table to eliminate multiplications in inner loop
+        byte[] contrastLUT = BuildContrastLookupTable(contrastFactor);
+
+        // Tile processing for cache efficiency
+        const int tileHeight = 32;
+        const int tileWidth = 128;
+        int numTilesY = (height + tileHeight - 1) / tileHeight;
+        int numTilesX = (width + tileWidth - 1) / tileWidth;
+        int totalTiles = numTilesY * numTilesX;
+
+        int optimalParallelism = Math.Min(6, Math.Max(2, totalTiles >> 2)); // Bit shift instead of division
+
+        Parallel.For(0, totalTiles, new ParallelOptions { MaxDegreeOfParallelism = optimalParallelism }, tileIdx => {
+            int tileY = tileIdx / numTilesX;
+            int tileX = tileIdx % numTilesX;
+
+            int startY = tileY * tileHeight;
+            int endY = Math.Min(startY + tileHeight, height);
+            int startX = tileX * tileWidth;
+            int endX = Math.Min(startX + tileWidth, width);
+
+            ProcessTile(basePtr, stride, startX, endX, startY, endY, contrastLUT, bytesPerPixel, hasAlpha);
+        });
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private unsafe void ProcessPixelQuad(byte* srcRow, byte* dstRow, int startX, float factor) {
-        int x0 = startX * 3, x1 = x0 + 3, x2 = x1 + 3, x3 = x2 + 3;
+    private unsafe void ProcessTile(byte* basePtr, int stride, int startX, int endX, int startY, int endY,
+        byte[] lut, int bytesPerPixel, bool hasAlpha) {
+        for (int y = startY; y < endY; y++) {
+            byte* rowPtr = basePtr + (y * stride);
+            int pixelOffset = startX * bytesPerPixel; // Use actual bytes per pixel
 
-        AdjustPixelContrast(srcRow, dstRow, x0, factor);
-        AdjustPixelContrast(srcRow, dstRow, x1, factor);
-        AdjustPixelContrast(srcRow, dstRow, x2, factor);
-        AdjustPixelContrast(srcRow, dstRow, x3, factor);
+            // Process pixels in groups of 4 for better cache utilization
+            int x = startX;
+            int endX4 = endX & ~3; // Align to 4-pixel boundary
+
+            // Vectorized processing of 4 pixels at once
+            for (; x < endX4; x += 4) {
+                ProcessPixelQuad(rowPtr + pixelOffset, lut, bytesPerPixel, hasAlpha);
+                pixelOffset += bytesPerPixel << 2; // 4 pixels * bytesPerPixel
+            }
+
+            // Handle remaining pixels
+            for (; x < endX; x++) {
+                ProcessSinglePixel(rowPtr + pixelOffset, lut, bytesPerPixel, hasAlpha);
+                pixelOffset += bytesPerPixel;
+            }
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private unsafe void ProcessSinglePixel(byte* srcRow, byte* dstRow, int x, float factor) {
-        int x3 = x * 3;
-        AdjustPixelContrast(srcRow, dstRow, x3, factor);
+    private unsafe void ProcessPixelQuad(byte* pixelPtr, byte[] lut, int bytesPerPixel, bool hasAlpha) {
+        // Process 4 pixels - unrolled for better performance
+        // Calculate offsets once to avoid repeated multiplication
+        int offset2 = bytesPerPixel << 1; // bytesPerPixel * 2
+        int offset3 = offset2 + bytesPerPixel; // bytesPerPixel * 3
+
+        ProcessSinglePixel(pixelPtr, lut, bytesPerPixel, hasAlpha);
+        ProcessSinglePixel(pixelPtr + bytesPerPixel, lut, bytesPerPixel, hasAlpha);
+        ProcessSinglePixel(pixelPtr + offset2, lut, bytesPerPixel, hasAlpha);
+        ProcessSinglePixel(pixelPtr + offset3, lut, bytesPerPixel, hasAlpha);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private unsafe void AdjustPixelContrast(byte* srcRow, byte* dstRow, int offset, float factor) {
-        // Apply contrast per channel
-        dstRow[offset]     = (byte)ClampFast(((srcRow[offset]     - 128) * factor) + 128);
-        dstRow[offset + 1] = (byte)ClampFast(((srcRow[offset + 1] - 128) * factor) + 128);
-        dstRow[offset + 2] = (byte)ClampFast(((srcRow[offset + 2] - 128) * factor) + 128);
+    private unsafe void ProcessSinglePixel(byte* pixelPtr, byte[] lut, int bytesPerPixel, bool hasAlpha) {
+        // Apply contrast to B, G, R channels using lookup table (no multiplications)
+        pixelPtr[0] = lut[pixelPtr[0]]; // Blue
+        pixelPtr[1] = lut[pixelPtr[1]]; // Green
+        pixelPtr[2] = lut[pixelPtr[2]]; // Red
+
+        // For 32-bit formats, preserve alpha channel (don't modify pixelPtr[3])
+        // For 24-bit formats, there is no alpha channel
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static byte[] BuildContrastLookupTable(float contrastFactor) {
+        byte[] lut = new byte[256];
+
+        // Pre-calculate all possible contrast values
+        // This eliminates all multiplications from the inner loop
+        for (int i = 0; i < 256; i++) {
+            float adjustedValue = ((i - 128) * contrastFactor) + 128;
+            lut[i] = (byte)ClampFast(adjustedValue);
+        }
+
+        return lut;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int ClampFast(float value) {
-        if ((uint)value <= 255) return (int)value;
-        return value < 0 ? 0 : 255;
+        // Optimized clamping using unsigned comparison
+        return (uint)value <= 255 ? (int)value : (value < 0 ? 0 : 255);
     }
 }
-
-

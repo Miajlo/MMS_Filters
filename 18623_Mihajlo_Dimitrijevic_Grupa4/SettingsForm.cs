@@ -17,17 +17,41 @@ public partial class SettingsForm : Form {
 
         this.PreviousSettings = previoisSettings;
 
-        cbxPixelSizeMode.SelectedItem = PixelSizeMode.EXPONETNIAL;
-        nudPixelSizeModifier.Minimum = 2;
-        nudPixelSizeModifier.Maximum = 10;
-        nudPixelSizeModifier.Value = 2;
+        InitControls();
+
+        InitControlValues();
+     
+        UpdateNumericUpDownLimits();
+    }
+
+    private void InitControls() {
+
+        nudPixelSizeModifier.Minimum = FilterSettingsLimits.GetMinPixelSize(PreviousSettings.PixelSizeMode);
+        nudPixelSizeModifier.Maximum = FilterSettingsLimits.MaxPixelModifierSize;
+        nudPixelSizeModifier.Value = PreviousSettings.PixelModifier;
         nudPixelSizeModifier.Increment = 1;
         nudPixelSizeModifier.DecimalPlaces = 0;
+        nudSharpenMiddleFactor.Minimum = FilterSettingsLimits.MinSharpenMiddleFactor;
+        nudSharpenMiddleFactor.Maximum = FilterSettingsLimits.MaxSharpenMiddleFactor;
+        nudKuwaharaWindowSize.Minimum = FilterSettingsLimits.MinKuwaharaWindowSize;
+        nudSharpenKernelSize.Minimum = FilterSettingsLimits.MinSharpenKernelSize;
+        nudContrastFactor.Minimum = (decimal)FilterSettingsLimits.MinContrastFactor;
+        nudSharpenKernelSize.Increment = 2;
+        nudKuwaharaWindowSize.Increment = 2;
 
+        nudKuwaharaWindowSize.ValueChanged += NumericUpDownOddOnly;
+        nudSharpenKernelSize.ValueChanged += NumericUpDownOddOnly;
 
         cbxPixelSizeMode.SelectedIndexChanged += CbxPixelSizeMode_SelectedIndexChanged;
+    }
 
-        UpdateNumericUpDownLimits();
+    private void InitControlValues() {
+        cbxPixelSizeMode.SelectedItem = PreviousSettings.PixelSizeMode;
+        nudPixelSizeModifier.Value = PreviousSettings.PixelModifier;
+        nudContrastFactor.Value = (decimal)PreviousSettings.ContrastFactor;
+        nudSharpenKernelSize.Value = PreviousSettings.SharpenKernelSize;
+        nudKuwaharaWindowSize.Value = PreviousSettings.KuwaharaWindowSize;
+        nudSharpenMiddleFactor.Value = PreviousSettings.SharpenIntensity;
     }
 
     // Event handler to adjust NumericUpDown when mode changes
@@ -35,17 +59,7 @@ public partial class SettingsForm : Form {
         UpdateNumericUpDownLimits();
     }
 
-    private void UpdateNumericUpDownLimits() {
-        var mode = (PixelSizeMode)cbxPixelSizeMode.SelectedItem!;
-
-        if (mode == PixelSizeMode.EXPONETNIAL) {
-            nudPixelSizeModifier.Minimum = 2;  // or 1 if you want first pass to do something
-        }
-        else // INCREMENT
-        {
-            nudPixelSizeModifier.Minimum = 1;
-        }
-
+    private void UpdateNumericUpDownLimits() {        
         // Ensure the current value is within the new limits
         if (nudPixelSizeModifier.Value < nudPixelSizeModifier.Minimum)
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Minimum;
@@ -81,4 +95,21 @@ public partial class SettingsForm : Form {
         _statusManager.Enqueue(log);
         this.DialogResult = DialogResult.None;
     }
+
+    private void NumericUpDownOddOnly(object? sender, EventArgs e) {
+        if (sender is null)
+            return;
+
+        var nud = (NumericUpDown)sender!;
+
+        if (nud.Value % 2 == 0) // even
+        {
+            // Decide whether to go up or down depending on user action
+            if (nud.Value > nud.Minimum)
+                nud.Value--; // go to previous odd
+            else
+                nud.Value++; // go to next odd
+        }
+    }
+
 }

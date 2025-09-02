@@ -17,3 +17,10 @@ public enum PixelSizeMode : byte {
     EXPONETNIAL,
     INCREMENT
 }
+
+public enum KernelShape : byte {
+    Cross,      // Only direct neighbors (4-connected)
+    Full,       // All neighbors including diagonals (8-connected)
+    Laplacian,
+    Chebyshev     // User-defined pattern
+}

@@ -5,14 +5,11 @@ using ImageServiceLibrary.Operations;
 using ImageServiceLibrary.Utils;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
-using System.Drawing.Imaging;
 namespace ImageServiceLibrary.Core;
 
-public class StateManager : IDisposable
-{
+public class StateManager : IDisposable {
     private readonly Stack<IOperation> _undoStack = new();
     private readonly Stack<IOperation> _redoStack = new();
-    private bool ThrownWarning;
 
     public Bitmap CurrentImage { get; private set; }
 
@@ -27,19 +24,16 @@ public class StateManager : IDisposable
 
     public event EventHandler? StateChanged;
     #region INIT_METHODS
-    private void OnStateChanged()
-    {
+    private void OnStateChanged() {
         CanPixelate = !IsPixelSizeTooLarge();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void UndoRedoManager_StateChanged(object? sender, EventArgs e)
-    {
+    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
         Dirty = true;
     }
 
-    public StateManager()
-    {
+    public StateManager() {
         ImagePath = string.Empty;
         CurrentImage = null!;
         Dirty = false;
@@ -49,15 +43,13 @@ public class StateManager : IDisposable
         FilterSettings = FilterSettings.Default;
     }
 
-    public StateManager(string imagePath) : this()
-    {
+    public StateManager(string imagePath) : this() {
         LoadImage(imagePath);
     }
     #endregion
     #region IO_METHODS
     [MemberNotNull(nameof(CurrentImage)), MemberNotNull(nameof(ImagePath))]
-    public void LoadImage(string imagePath)
-    {
+    public void LoadImage(string imagePath) {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
 
         var imageExtension = Path.GetExtension(imagePath);
@@ -66,8 +58,7 @@ public class StateManager : IDisposable
 
 
 
-        if (builtinExtensions.Contains(imageExtension))
-        {
+        if (builtinExtensions.Contains(imageExtension)) {
             CurrentImage = new Bitmap(imagePath);
             ImageLoaded = true;
         }
@@ -85,8 +76,7 @@ public class StateManager : IDisposable
         OnStateChanged();
     }
 
-    public void SaveCurrentImage()
-    {
+    public void SaveCurrentImage() {
         if (string.IsNullOrEmpty(ImagePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(ImagePath));
 
@@ -109,8 +99,7 @@ public class StateManager : IDisposable
         Dirty = false;
     }
 
-    public void SaveAsCurrentImage(string filePath)
-    {
+    public void SaveAsCurrentImage(string filePath) {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
 
@@ -135,8 +124,7 @@ public class StateManager : IDisposable
     #endregion
 
     #region STATE_UPDATE_METHODS
-    public void SetCurrentImage(Bitmap newImage, string? newImagePath = null)
-    {
+    public void SetCurrentImage(Bitmap newImage, string? newImagePath = null) {
         ArgumentNullException.ThrowIfNull(newImage);
 
         // Dispose old UndoRedoManager and image inside it
@@ -150,8 +138,7 @@ public class StateManager : IDisposable
         Dirty = false;
     }
 
-    public void SetNewFilterOptions(FilterSettings settings)
-    {
+    public void SetNewFilterOptions(FilterSettings settings) {
         if (!FilterSettings.IsValid(settings))
             throw new ArgumentException("Invalid filter settings.", nameof(settings));
         FilterSettings = settings;
@@ -161,8 +148,7 @@ public class StateManager : IDisposable
     #endregion
 
     #region OPERATIONS
-    public void ExecuteOperation(FilterType type)
-    {
+    public void ExecuteOperation(FilterType type) {
         var command = OperationFactory.Create(type, CurrentImage, FilterSettings);
 
         Bitmap newImage = command.Execute(CurrentImage);
@@ -207,8 +193,7 @@ public class StateManager : IDisposable
     #endregion
 
     #region UNDO_REDO
-    public void Undo()
-    {
+    public void Undo() {
         if (!CanUndo) return;
 
         var command = _undoStack.Pop();
@@ -224,8 +209,7 @@ public class StateManager : IDisposable
         OnStateChanged();
     }
 
-    public void Redo()
-    {
+    public void Redo() {
         if (!CanRedo) return;
 
         var command = _redoStack.Pop();
