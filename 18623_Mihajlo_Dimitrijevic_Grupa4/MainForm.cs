@@ -229,13 +229,14 @@ public partial class MainForm : Form {
             _stateManager.ExecuteOperation(type);
 
             // Update picture box
-            pbxWorkArea.Image?.Dispose();
+            var oldImage = pbxWorkArea.Image;
             pbxWorkArea.Image = _stateManager.CurrentImage;
+            oldImage?.Dispose();
         }
         catch(PixelSizeException pse) {
             operationResult = Result.ERROR;
             description = pse.Message;
-            btnPixelate.Enabled = false;
+            
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
