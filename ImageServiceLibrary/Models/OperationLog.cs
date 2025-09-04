@@ -2,10 +2,10 @@
 public readonly record struct OperationLog(string Operation,
                                            Result Result,
                                            TimeSpan ElapsedTime,
-                                           string Description = "-") {
+                                           string Information = "-") {
     public DateTime Timestamp { get; } = DateTime.Now;
     public override string ToString() =>
-        $"{Timestamp:yyyy-MM-dd HH:mm:ss} | {Result} | {Operation} | {Description}";
+        $"{Timestamp:yyyy-MM-dd HH:mm:ss} | {Result} | {Operation} | {Information}";
 
     public static string FormatElapsed(TimeSpan ts) =>
         ts.TotalMilliseconds < 1000 ? $"{ts.TotalMilliseconds:F0} ms" :

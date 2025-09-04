@@ -1,4 +1,6 @@
 ﻿using ImageServiceLibrary.Models;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 public class StatusManager {
     private readonly Form _form;
@@ -124,6 +126,34 @@ public class StatusManager {
         if (logs == null) return;
         lock (_history) {
             _history.AddRange(logs);
+        }
+    }
+    //TODO add info on avrage times and such
+    public void SaveLogsToJson() {
+        try {
+            var logsDirectory = 
+            Path.Combine(Environment.GetFolderPath(
+                         Environment.SpecialFolder.ApplicationData),
+                         "18623_Mihajlo_Dimitrijevic_Grupa4");
+
+            // Check if directory exists, create if it doesn't
+            if (!Directory.Exists(logsDirectory)) {
+                Directory.CreateDirectory(logsDirectory);
+            }
+
+            var fileName = $"operation_logs_{DateTime.Now:yyyyMMdd_HHmmss}.json";
+            var filePath = Path.Combine(logsDirectory, fileName);
+
+            var json = JsonSerializer.Serialize(_history, new JsonSerializerOptions {
+                WriteIndented = true,
+                Converters = { new JsonStringEnumConverter() }
+            });
+
+            File.WriteAllText(filePath, json);
+        }
+        catch (Exception ex) {
+            // Handle logging errors silently or show a brief message
+            System.Diagnostics.Debug.WriteLine($"Failed to save logs: {ex.Message}");
         }
     }
 }

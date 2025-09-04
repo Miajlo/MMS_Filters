@@ -5,6 +5,7 @@ using System.Drawing.Imaging;
 using ImageServiceLibrary.Models;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using ImageServiceLibrary.Extensions;
 
 namespace ImageServiceLibrary.Operations;
 
@@ -35,19 +36,25 @@ public sealed unsafe class Kuwahara : NonLinearOperation {
     public override FilterType Type => FilterType.KUWAHARA;
 
     protected override unsafe Bitmap ApplyInternal(Bitmap input) {
-        if (input == null) throw new ArgumentNullException(nameof(input));
-
+        ArgumentNullException.ThrowIfNull(input);
         if (Settings.KuwaharaWindowSize < FilterSettingsLimits.MinKuwaharaWindowSize)
             throw new InvalidOperationException($"Cannot apply kuwahara for window size {Settings.KuwaharaWindowSize}");
 
-        var rect = new Rectangle(0, 0, input.Width, input.Height);
+        var (converted, needsDisposal) = input.EnsureSupportedFormat();
+        var rect = new Rectangle(0, 0, converted.Width, converted.Height);
 
-        // Process different formats without cloning
-        return input.PixelFormat switch {
-            PixelFormat.Format32bppArgb => ProcessArgb32(input, rect),
-            PixelFormat.Format24bppRgb => ProcessRgb24(input, rect),
-            _ => ProcessGeneric(input, rect)
-        };
+        try {
+            // Process different formats without cloning
+            return converted.PixelFormat switch {
+                PixelFormat.Format32bppArgb => ProcessArgb32(converted, rect),
+                PixelFormat.Format24bppRgb => ProcessRgb24(converted, rect),
+                _ => ProcessGeneric(converted, rect)
+            };
+        }
+        finally {
+            if (needsDisposal)
+                converted.Dispose();
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

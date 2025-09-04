@@ -88,11 +88,11 @@ public partial class LogForm : Form {
             dataGridView.Columns[nameof(OperationLog.Operation)].HeaderText = "Operation";
             dataGridView.Columns[nameof(OperationLog.Result)].HeaderText = "Result";
             dataGridView.Columns[nameof(OperationLog.ElapsedTime)].HeaderText = "Elapsed";
-            dataGridView.Columns[nameof(OperationLog.Description)].HeaderText = "Description";
+            dataGridView.Columns[nameof(OperationLog.Information)].HeaderText = "Description";
 
             // Let non-description columns size to content
             foreach (DataGridViewColumn col in dataGridView.Columns) {
-                if (col.Name == nameof(OperationLog.Description))
+                if (col.Name == nameof(OperationLog.Information))
                     continue;
 
                 col.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
@@ -106,7 +106,7 @@ public partial class LogForm : Form {
             // Cap wide non-description columns if you want (optional)
             const int maxNonDescriptionWidth = 300;
             foreach (DataGridViewColumn col in dataGridView.Columns) {
-                if (col.Name == nameof(OperationLog.Description))
+                if (col.Name == nameof(OperationLog.Information))
                     continue;
 
                 if (col.Width > maxNonDescriptionWidth) {
@@ -116,7 +116,7 @@ public partial class LogForm : Form {
             }
 
             // Make Description take remaining space
-            var descCol = dataGridView.Columns[nameof(OperationLog.Description)];
+            var descCol = dataGridView.Columns[nameof(OperationLog.Information)];
             descCol.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             descCol.MinimumWidth = 120;
             descCol.Resizable = DataGridViewTriState.False;

@@ -14,7 +14,7 @@ public class StateManager : IDisposable {
     public Bitmap CurrentImage { get; private set; }
 
     public FilterSettings FilterSettings { get; private set; }
-    public string? ImagePath { get; private set; }
+    public string ImagePath { get; private set; }
     public bool Dirty { get; private set; }
     public bool ImageLoaded { get; private set; }
     public bool CanUndo => _undoStack.Count > 1;
@@ -30,7 +30,7 @@ public class StateManager : IDisposable {
     }
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        Dirty = true;
+        Dirty = _undoStack.Count > 1;
     }
 
     public StateManager() {
@@ -73,6 +73,7 @@ public class StateManager : IDisposable {
         ImagePath = imagePath;
         _undoStack.Push(new NoOperation(CurrentImage));
         FilterSettings = FilterSettings.Default;
+        Dirty = false;
         OnStateChanged();
     }
 
@@ -124,7 +125,7 @@ public class StateManager : IDisposable {
     #endregion
 
     #region STATE_UPDATE_METHODS
-    public void SetCurrentImage(Bitmap newImage, string? newImagePath = null) {
+    public void SetCurrentImage(Bitmap newImage, string newImagePath) {
         ArgumentNullException.ThrowIfNull(newImage);
 
         // Dispose old UndoRedoManager and image inside it

@@ -3,6 +3,7 @@ using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 using ImageServiceLibrary.Core;
 using ImageServiceLibrary.Utils;
 using ImageServiceLibrary.Extensions;
+using System.Diagnostics;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 public partial class MainForm : Form {
@@ -12,6 +13,7 @@ public partial class MainForm : Form {
 
     public MainForm() {
         InitializeComponent();
+        this.FormClosing += Main_FormClosing;
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
         _stateManager = new();
@@ -68,7 +70,9 @@ public partial class MainForm : Form {
     }
 
     private void RemoveImage() {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        CheckUnsavedChanges("REMOVE_IMAGE");
+
+        var sw = Stopwatch.StartNew();
         Result operationResult = Result.SUCCESS;
         string description = "Image removed successfully.";
 
@@ -80,6 +84,8 @@ public partial class MainForm : Form {
             }
 
             _stateManager.Dispose(); // disposes the bitmap but keeps the manager
+
+            description = _stateManager.ImagePath;
 
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = null;
@@ -96,11 +102,57 @@ public partial class MainForm : Form {
         finally {
             sw.Stop();
             var log = new OperationLog(
-                "REMOVE IMAGE",
+                "REMOVE_IMAGE",
                 operationResult,
                 sw.Elapsed,
                 description
             );
+            _statusManager.Enqueue(log);
+        }
+    }
+
+    private void CheckUnsavedChanges(string opertation) {
+        var sw = Stopwatch.StartNew();
+        Result result = Result.ERROR;
+        string information = "-";
+
+        try {
+            if (!_stateManager.Dirty) {
+                result = Result.SUCCESS;
+                information = "No unsaved changes";
+                return;
+            }
+
+            var dialogResult = MessageBox.Show(
+                "Do you want to save changes to the file?",
+                "Save File",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            string currentFilePath = _stateManager?.ImagePath ?? "Untitled";
+
+            if (dialogResult == DialogResult.Yes) {
+                SaveCurrentImageAs();
+                result = Result.SUCCESS;
+                information = $"Changes saved to: {currentFilePath}";
+            }
+            else {
+                result = Result.WARNING;
+                information = $"Unsaved changes discarded - File: {currentFilePath}";
+            }
+        }
+        catch (Exception ex) {
+            result = Result.ERROR;
+            string currentFilePath = _stateManager?.ImagePath ?? "Untitled";
+            information = $"Failed to save changes to: {currentFilePath} - {ex.Message}";
+        }
+        finally {
+            sw.Stop();
+            var log = new OperationLog($"CHECK_CHANGES_{opertation}",
+                                       result,
+                                       sw.Elapsed,
+                                       information);
+
             _statusManager.Enqueue(log);
         }
     }
@@ -124,20 +176,11 @@ public partial class MainForm : Form {
     }
 
     private void LoadImage(string filePath) {
-        if (!File.Exists(filePath)) {
-            MessageBox.Show("File does not exist.");
-            var log = new OperationLog("LOAD FILE",
-                                       Result.ERROR,
-                                       TimeSpan.Zero,
-                                       "File not found");
-            _statusManager.Enqueue(log);
-            return;
-        }
+        CheckUnsavedChanges("LOAD_IMAGE");
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var sw = Stopwatch.StartNew();
         Result result = Result.SUCCESS;
         string description = "-";
-
 
         try {
             if (_stateManager.ImageLoaded)
@@ -146,6 +189,8 @@ public partial class MainForm : Form {
 
             pbxWorkArea.Image?.Dispose();
             pbxWorkArea.Image = _stateManager.CurrentImage;
+
+            description = filePath;
 
             btnUndo.Enabled = _stateManager.CanUndo;
             btnRedo.Enabled = _stateManager.CanRedo;
@@ -345,7 +390,7 @@ public partial class MainForm : Form {
             }
 
             _stateManager.SaveCurrentImage();
-
+            description = _stateManager.ImagePath;
         }
         catch (Exception ex) {
             operationResult = Result.ERROR;
@@ -388,7 +433,7 @@ public partial class MainForm : Form {
             bool fileExists = File.Exists(sfd.FileName);
 
             _stateManager.SaveAsCurrentImage(sfd.FileName);
-
+            description = sfd.FileName;
             // If file already existed, mark as warning
             if (fileExists)
                 operationResult = Result.WARNING;
@@ -449,6 +494,12 @@ public partial class MainForm : Form {
             TimeSpan.Zero,
             "Settings updated successfully"
         ));
+    }
+
+    private void Main_FormClosing(object? sender, FormClosingEventArgs e) {
+        if (sender is null)
+            return;
+        _statusManager.SaveLogsToJson();
     }
 }
 
