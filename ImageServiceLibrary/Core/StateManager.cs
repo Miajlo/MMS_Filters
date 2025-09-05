@@ -8,21 +8,24 @@ using System.Drawing;
 namespace ImageServiceLibrary.Core;
 
 public class StateManager : IDisposable {
+    #region PROPERIES
     private readonly Stack<IOperation> _undoStack = new();
     private readonly Stack<IOperation> _redoStack = new();
 
     public Bitmap CurrentImage { get; private set; }
-
     public FilterSettings FilterSettings { get; private set; }
     public string ImagePath { get; private set; }
-    public bool Dirty { get; private set; }
+    public bool Dirty => _undoStack.Count != _savedUndoCount;
     public bool ImageLoaded { get; private set; }
     public bool CanUndo => _undoStack.Count > 1;
     public bool CanRedo => _redoStack.Count > 0;
 
     public bool CanPixelate { get; private set; }
+    private int _savedUndoCount;
 
     public event EventHandler? StateChanged;
+    #endregion
+
     #region INIT_METHODS
     private void OnStateChanged() {
         CanPixelate = !IsPixelSizeTooLarge();
@@ -30,16 +33,14 @@ public class StateManager : IDisposable {
     }
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        Dirty = _undoStack.Count > 1;
+        
     }
 
     public StateManager() {
         ImagePath = string.Empty;
         CurrentImage = null!;
-        Dirty = false;
         ImageLoaded = false;
-        CanPixelate = true;
-        StateChanged += UndoRedoManager_StateChanged;
+        CanPixelate = true;        
         FilterSettings = FilterSettings.Default;
     }
 
@@ -47,6 +48,7 @@ public class StateManager : IDisposable {
         LoadImage(imagePath);
     }
     #endregion
+
     #region IO_METHODS
     [MemberNotNull(nameof(CurrentImage)), MemberNotNull(nameof(ImagePath))]
     public void LoadImage(string imagePath) {
@@ -73,7 +75,7 @@ public class StateManager : IDisposable {
         ImagePath = imagePath;
         _undoStack.Push(new NoOperation(CurrentImage));
         FilterSettings = FilterSettings.Default;
-        Dirty = false;
+        MarkSaved();
         OnStateChanged();
     }
 
@@ -97,7 +99,7 @@ public class StateManager : IDisposable {
         }
         else
             throw new InvalidOperationException("Invalid image format detected");
-        Dirty = false;
+        MarkSaved();
     }
 
     public void SaveAsCurrentImage(string filePath) {
@@ -120,7 +122,7 @@ public class StateManager : IDisposable {
         }
         else
             throw new InvalidOperationException("Invalid image format detected");
-        Dirty = false;
+        MarkSaved();
     }
     #endregion
 
@@ -136,7 +138,7 @@ public class StateManager : IDisposable {
         _undoStack.Push(new NoOperation(CurrentImage));
 
         ImagePath = newImagePath;
-        Dirty = false;
+        MarkSaved();
     }
 
     public void SetNewFilterOptions(FilterSettings settings) {
@@ -156,7 +158,6 @@ public class StateManager : IDisposable {
 
         UpdateFilterSettingsExecute(command.Type);
 
-        CurrentImage.Dispose();
         CurrentImage = newImage;
 
         _undoStack.Push(command);
@@ -190,6 +191,7 @@ public class StateManager : IDisposable {
         }
     }
 
+    private void MarkSaved() => _savedUndoCount = _undoStack.Count;
 
     #endregion
 
@@ -259,7 +261,7 @@ public class StateManager : IDisposable {
         ClearStack(_undoStack);
         ClearStack(_redoStack);
         ImageLoaded = false;
-        Dirty = false;
+        MarkSaved();
     }
     #endregion
 }

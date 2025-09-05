@@ -20,7 +20,7 @@ public partial class LogForm : Form {
     public LogForm(IReadOnlyList<OperationLog> logs) {
         InitializeComponent();
 
-        this.MouseDown += DragForm;
+        MouseDown += DragForm;
 
         InitDataGridView(logs);
     }
@@ -35,7 +35,7 @@ public partial class LogForm : Form {
     [MemberNotNull(nameof(dgvLogView))]
     public void InitDataGridView(IReadOnlyList<OperationLog> logs) {
         // remove old grid if present
-        var old = Controls.Find("operationLogGrid", true).FirstOrDefault() as DataGridView;
+        DataGridView? old = Controls.Find("operationLogGrid", true).FirstOrDefault() as DataGridView;
         if (old != null) {
             Controls.Remove(old);
             old.Dispose();
@@ -67,7 +67,7 @@ public partial class LogForm : Form {
                 e.Value = dt.ToString("dd/MM/yyyy HH:mm");
                 e.FormattingApplied = true;
             }
-            else if (colName == nameof(OperationLog.ElapsedTime) && e.Value is TimeSpan ts) {
+            else if (colName == nameof(OperationLog.Elapsed) && e.Value is TimeSpan ts) {
                 e.Value = ts.TotalMilliseconds.ToString("F0");
                 e.FormattingApplied = true;
             }
@@ -87,8 +87,8 @@ public partial class LogForm : Form {
             dataGridView.Columns[nameof(OperationLog.Timestamp)].HeaderText = "Time";
             dataGridView.Columns[nameof(OperationLog.Operation)].HeaderText = "Operation";
             dataGridView.Columns[nameof(OperationLog.Result)].HeaderText = "Result";
-            dataGridView.Columns[nameof(OperationLog.ElapsedTime)].HeaderText = "Elapsed";
-            dataGridView.Columns[nameof(OperationLog.Information)].HeaderText = "Description";
+            dataGridView.Columns[nameof(OperationLog.Elapsed)].HeaderText = "Elapsed";
+            dataGridView.Columns[nameof(OperationLog.Information)].HeaderText = "Information";
 
             // Let non-description columns size to content
             foreach (DataGridViewColumn col in dataGridView.Columns) {

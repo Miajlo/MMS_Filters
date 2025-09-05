@@ -26,7 +26,7 @@ public class StatusManager {
             Spring = true,
             TextAlign = ContentAlignment.MiddleCenter,
             Text = DEFAULT_INFO_TEXT,
-            ForeColor = Color.White,            
+            ForeColor = Color.Black,            
         };
 
         _lblOperationInfoText.Click += (sender, e) =>
@@ -81,7 +81,7 @@ public class StatusManager {
     private void UpdateStatus(OperationLog log) {
         void action() {
             _labelPrefix.Text = "INFO:";
-            _lblOperationInfoText.Text = $"{log.Operation} ELAPSED [{OperationLog.FormatElapsed(log.ElapsedTime)}]";
+            _lblOperationInfoText.Text = $"{log.Operation} ELAPSED [{log.Elapsed}] ms";
             (_lblOperationInfoText.BackColor, _lblOperationInfoText.ForeColor) = GetColors(log.Result);
             _statusStrip.Visible = true;
         }
@@ -144,7 +144,12 @@ public class StatusManager {
             var fileName = $"operation_logs_{DateTime.Now:yyyyMMdd_HHmmss}.json";
             var filePath = Path.Combine(logsDirectory, fileName);
 
-            var json = JsonSerializer.Serialize(_history, new JsonSerializerOptions {
+            var dataToSave = new {
+                Stats = CreateStatsFromHistory(_history),
+                History = _history
+            };
+
+            var json = JsonSerializer.Serialize(dataToSave, new JsonSerializerOptions {
                 WriteIndented = true,
                 Converters = { new JsonStringEnumConverter() }
             });
@@ -155,5 +160,51 @@ public class StatusManager {
             // Handle logging errors silently or show a brief message
             System.Diagnostics.Debug.WriteLine($"Failed to save logs: {ex.Message}");
         }
+    }
+
+    public static List<OperationTypeInfo> CreateStatsFromHistory(IReadOnlyList<OperationLog> logs) {
+        // Dictionary to accumulate stats per operation type
+        var stats = new Dictionary<AppOperation, (double Min, double Max, double Sum, int Count, int Success, int Warning, int Error)>();
+
+        foreach (var log in logs) {
+            if (!stats.TryGetValue(log.Operation, out var entry)) {
+                // First occurrence
+                stats[log.Operation] = (
+                    Min: log.Elapsed,
+                    Max: log.Elapsed,
+                    Sum: log.Elapsed,
+                    Count: 1,
+                    Success: log.Result == Result.SUCCESS ? 1 : 0,
+                    Warning: log.Result == Result.WARNING ? 1 : 0,
+                    Error: log.Result == Result.ERROR ? 1 : 0
+                );
+            }
+            else {
+                // Update min, max, sum, count, and result counters
+                stats[log.Operation] = (
+                    Min: Math.Min(entry.Min, log.Elapsed),
+                    Max: Math.Max(entry.Max, log.Elapsed),
+                    Sum: entry.Sum + log.Elapsed,
+                    Count: entry.Count + 1,
+                    Success: entry.Success + (log.Result == Result.SUCCESS ? 1 : 0),
+                    Warning: entry.Warning + (log.Result == Result.WARNING ? 1 : 0),
+                    Error: entry.Error + (log.Result == Result.ERROR ? 1 : 0)
+                );
+            }
+        }
+
+        // Convert dictionary to list of OperationTypeInfo
+        var result = stats.Select(kvp => new OperationTypeInfo(
+            OperationType: kvp.Key,
+            MinDuration: kvp.Value.Min,
+            AvrageDuration: kvp.Value.Sum / kvp.Value.Count,
+            MaxDuration: kvp.Value.Max,
+            OperationCount: kvp.Value.Count,
+            SuccessCount: kvp.Value.Success,
+            WarningCount: kvp.Value.Warning,
+            ErrorCount: kvp.Value.Error
+        )).ToList();
+
+        return result;
     }
 }

@@ -108,6 +108,7 @@
             // 
             // gbxSharpenOptions
             // 
+            gbxSharpenOptions.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             gbxSharpenOptions.Controls.Add(nudChebyshevOrder);
             gbxSharpenOptions.Controls.Add(lblChebyshevOrder);
             gbxSharpenOptions.Controls.Add(chxNormlizeKernel);
@@ -219,6 +220,7 @@
             // 
             // gbxKuwaharaSettings
             // 
+            gbxKuwaharaSettings.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left;
             gbxKuwaharaSettings.Controls.Add(lblKuwaharaWidowSize);
             gbxKuwaharaSettings.Controls.Add(nudKuwaharaWindowSize);
             gbxKuwaharaSettings.Location = new Point(12, 282);
@@ -246,6 +248,7 @@
             // 
             // gbxContrastSettings
             // 
+            gbxContrastSettings.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             gbxContrastSettings.Controls.Add(lblContrastFactor);
             gbxContrastSettings.Controls.Add(nudContrastFactor);
             gbxContrastSettings.Location = new Point(400, 282);
@@ -286,6 +289,7 @@
             // 
             // btnCencel
             // 
+            btnCencel.DialogResult = DialogResult.Cancel;
             btnCencel.Location = new Point(658, 402);
             btnCencel.Name = "btnCencel";
             btnCencel.Size = new Size(94, 29);
@@ -304,6 +308,8 @@
             Controls.Add(gbxKuwaharaSettings);
             Controls.Add(gbxSharpenOptions);
             Controls.Add(gbxPixelate);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
             Name = "SettingsForm";
             Text = "SettingsForm";
             gbxPixelate.ResumeLayout(false);

@@ -97,14 +97,14 @@ public partial class SettingsForm : Form {
             DialogResult = DialogResult.OK;
             return;
         }
-        OperationLog log = new OperationLog("UPDATE_SETTINGS",
+        OperationLog log = new OperationLog(AppOperation.UPDATE_SETTINGS,
                                             Result.ERROR,
                                             TimeSpan.Zero,
                                             string.Join(" ", settingsCheckResult.InvalidSettings)
         );
 
         _statusManager.Enqueue(log);
-        this.DialogResult = DialogResult.None;
+        DialogResult = DialogResult.None;
     }
 
     private void NumericUpDownOddOnly(object? sender, EventArgs e) {

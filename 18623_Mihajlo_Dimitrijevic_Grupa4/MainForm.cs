@@ -10,22 +10,20 @@ public partial class MainForm : Form {
     private readonly StateManager _stateManager;
     private readonly StatusManager _statusManager;
     private readonly ToolTip _toolTip;
-
+    #region SETUP
     public MainForm() {
         InitializeComponent();
-        this.FormClosing += Main_FormClosing;
+        FormClosing += Main_FormClosing;
         btnUndo.Enabled = false;
         btnRedo.Enabled = false;
-        _stateManager = new();
+        _stateManager = new StateManager();
         _stateManager.StateChanged += UndoRedoManager_StateChanged;
         KeyPreview = true; // Important to capture key events at the form level
-        KeyDown += MainForm_KeyDown;
+        _statusManager = new StatusManager(this);
+        
+        _toolTip = new ToolTip();
 
-        _statusManager = new(this);
-
-        _toolTip = new();
-
-        InitToolTips();
+        InitToolTips();  
     }
 
     public void InitToolTips() {
@@ -39,6 +37,310 @@ public partial class MainForm : Form {
         _toolTip.SetToolTip(btnSharpen, "Apply Sharpen(Ctrl+H)");
         _toolTip.SetToolTip(btnContrast, "Apply Contrast(Ctrl+C)");
         _toolTip.SetToolTip(btnPixelate, "Apply Pixelate(Ctrl+P)");
+    }
+    #endregion
+
+    #region UI_HANDLES
+    private void btnSharpen_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.SHARPEN_FILTER);
+
+    private void btnPixelate_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.PIXELATE_FILTER);
+
+    private void btnKuwahara_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.KUWAHARA_FILTER);
+
+    private void btnContrast_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.CONTRAST_FILTER);
+    private void btnUndo_Click(object sender, EventArgs e) => UndoOperation();
+    //108MB
+    private void btnRedo_Click(object sender, EventArgs e) => RedoOperation();
+
+    private void pbxWorkArea_Click(object sender, MouseEventArgs e) {
+        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)
+            RemoveImage();
+
+        else if (e.Button == MouseButtons.Left)
+            LoadImageInteractive();
+
+    }
+
+    private void btnSave_Click(object sender, EventArgs e) => SaveImageInteractive();
+
+    private void btnSaveAs_Click(object sender, EventArgs e) => SaveCurrentImageAs();
+
+    private void btnOpenFile_Click(object sender, EventArgs e)
+        => LoadImageInteractive();
+
+    private void btnOptions_Click(object sender, EventArgs e) {
+        using var optionsForm = new SettingsForm(_stateManager.FilterSettings);
+
+        // Show modal settings dialog
+        if (optionsForm.ShowDialog() != DialogResult.OK)
+            return;
+
+        // Get updated settings and any validation logs
+        var settings = optionsForm.PreviousSettings;
+        var logs = optionsForm.GetLogs;
+
+        // If there are validation errors, store them and notify
+        if (logs != null && logs.Count > 0) {
+            _statusManager.AddToHistory(logs);
+            _statusManager.Enqueue(new OperationLog(
+                AppOperation.UPDATE_SETTINGS,
+                Result.ERROR,
+                TimeSpan.Zero,
+                "Invalid settings detected"
+            ));
+            return; // Stop further processing
+        }
+        // No errors, update filter settings and show success
+        _stateManager.SetNewFilterOptions(settings);
+        _statusManager.Enqueue(new OperationLog(
+            AppOperation.UPDATE_SETTINGS,
+            Result.SUCCESS,
+            TimeSpan.Zero,
+            "Settings updated successfully"
+        ));
+    }
+
+    #endregion
+
+    #region IO_HANDLES
+
+    private void SaveImageInteractive() {
+        ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+            if (!_stateManager.ImageLoaded) {
+                return OperationResult.Warning("IMAGE NOT LOADED");
+            }
+
+            _stateManager.SaveCurrentImage();
+
+            return OperationResult.Success(_stateManager.ImagePath);
+        });
+    }
+
+    private void SaveCurrentImageAs() {
+        using SaveFileDialog sfd = new();
+        sfd.Filter = ImageUtils.GetFileDialogFilter();
+
+        if (sfd.ShowDialog() != DialogResult.OK) {
+            // Log user cancellation without going through ExecuteOperation
+            _statusManager.Enqueue(new OperationLog(
+                AppOperation.SAVE_FILE_AS,
+                Result.WARNING,          // or SUCCESS, depending on how you want to treat cancellation
+                TimeSpan.Zero,
+                "User cancelled save"
+            ));
+            return;
+        }
+
+        ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+            if (!_stateManager.ImageLoaded) {
+                return OperationResult.Warning("IMAGE NOT LOADED");
+            }
+
+            bool fileExists = File.Exists(sfd.FileName);
+            _stateManager.SaveAsCurrentImage(sfd.FileName);
+
+            return fileExists
+                ? OperationResult.Warning($"Overwritten existing file: {sfd.FileName}")
+                : OperationResult.Success(sfd.FileName);
+        });
+    }
+
+    private void LoadImageInteractive() {
+        CheckUnsavedChanges(AppOperation.LOAD_FILE);
+
+        using OpenFileDialog ofd = new();
+        ofd.Filter = ImageUtils.GetFileDialogFilter();
+
+        if (ofd.ShowDialog() == DialogResult.OK) {
+            ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+                if (_stateManager.ImageLoaded)
+                    _stateManager.Dispose();
+                _stateManager.LoadImage(ofd.FileName);
+
+                return OperationResult.Success(ofd.FileName);
+            }, updateImage: true);
+        }
+    }
+
+    #endregion
+
+    #region OPERATION_HANDLES
+
+    private void UndoOperation() {
+        ExecuteOperation(AppOperation.UNDO, () => {
+            if (!_stateManager.CanUndo)
+                return OperationResult.Warning("Nothing to UNDO");
+
+            _stateManager.Undo();
+
+            return OperationResult.Success();
+        }, updateImage: true);
+    }
+
+    private void RedoOperation() {
+        ExecuteOperation(AppOperation.REDO, () => {
+            if (!_stateManager.CanRedo)
+                return OperationResult.Warning("Nothing to REDO");
+
+            _stateManager.Redo();
+
+            return OperationResult.Success();
+        }, updateImage: true);
+    }
+
+    private void RemoveImage() {
+        // Always run unsaved changes check first
+        CheckUnsavedChanges(AppOperation.REMOVE_IMAGE);
+
+        ExecuteOperation(AppOperation.REMOVE_IMAGE, () => {
+            if (!_stateManager.ImageLoaded) {
+                return OperationResult.Warning("No image loaded, nothing to remove.");
+            }
+
+            _stateManager.Dispose();
+
+            string removedPath = _stateManager.ImagePath;
+
+            pbxWorkArea.Image?.Dispose();
+            pbxWorkArea.Image = null;
+
+            btnUndo.Enabled = false;
+            btnRedo.Enabled = false;
+
+            pbxWorkArea.Invalidate(); // show placeholder text
+
+            return OperationResult.Success($"Removed: {removedPath}");
+        });
+    }
+
+    private void CheckUnsavedChanges(AppOperation operation) {
+        ExecuteOperation(AppOperation.WORK_UNSAVED_CHECK, () => {
+            if (!_stateManager.Dirty) {
+                return OperationResult.Success("No unsaved changes");
+            }
+
+            string currentFilePath = _stateManager?.ImagePath ?? "Untitled";
+            var dialogResult = MessageBox.Show(
+                "Do you want to save changes to the file?",
+                "Save File",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (dialogResult == DialogResult.Yes) {
+                // Save is itself an operation -> you can either inline, or just call SaveCurrentImageAs
+                SaveCurrentImageAs();
+                return OperationResult.Success($"{operation} Changes saved to: {currentFilePath}");
+            }
+            else {
+                return OperationResult.Warning($"{operation} Unsaved changes discarded - File: {currentFilePath}");
+            }
+        });
+    }
+
+    private void ExecuteFilter(AppOperation type) {
+        ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+            if (!_stateManager.ImageLoaded)
+                return OperationResult.Success(); // skip execution
+
+
+            _stateManager.ExecuteOperation(type.ToFilter());
+
+            return OperationResult.Success();
+        }, updateImage: true);
+    }
+
+    private void ExecuteOperation(AppOperation op, Func<OperationResult> work, bool updateImage = false) {
+        var sw = Stopwatch.StartNew();
+        OperationResult result = OperationResult.Success();
+
+        try {
+            result = work() ?? OperationResult.Success();
+            // Update image in UI only for successful operations that need it.
+            if (result.Result == Result.SUCCESS && updateImage && _stateManager.ImageLoaded) {
+                var oldImage = pbxWorkArea.Image;
+                pbxWorkArea.Image = NativeCopy.FastCloneManaged(_stateManager.CurrentImage);
+                oldImage?.Dispose();
+            }
+        }
+        catch (PixelSizeException pse) {
+            result = OperationResult.Error(pse.Message);
+        }
+        catch (Exception ex) {
+            // unexpected exceptions -> ERROR
+            result = OperationResult.Error(ex.Message);
+        }
+        finally {
+            sw.Stop();
+            _statusManager.Enqueue(new OperationLog(op, result.Result, sw.Elapsed, result.Description));
+        }
+    }
+
+    #endregion
+
+    #region USER_INPUT_HANDLES
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
+        // Handle Ctrl+Shift+S
+        if (keyData == (Keys.Control | Keys.Shift | Keys.S)) {
+            SaveCurrentImageAs();
+            return true;
+        }
+
+        // Handle Ctrl+ combos
+        if ((keyData & Keys.Control) == Keys.Control && (keyData & Keys.KeyCode) != Keys.Control) {
+            switch (keyData & Keys.KeyCode) {
+                case Keys.S:
+                    SaveImageInteractive();
+                    return true;
+                case Keys.O:
+                    LoadImageInteractive();
+                    return true;
+                case Keys.R:
+                    RemoveImage();
+                    return true;
+                case Keys.K:
+                    ExecuteFilter(AppOperation.KUWAHARA_FILTER);
+                    return true;
+                case Keys.C:
+                    ExecuteFilter(AppOperation.CONTRAST_FILTER);
+                    return true;
+                case Keys.P:
+                    ExecuteFilter(AppOperation.PIXELATE_FILTER);
+                    return true;
+                case Keys.H:
+                    ExecuteFilter(AppOperation.SHARPEN_FILTER);
+                    return true;
+                case Keys.Z:
+                    UndoOperation();
+                    return true;
+                case Keys.Y:
+                    RedoOperation();
+                    return true;
+            }
+        }
+
+        // Let other keys pass through
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    #endregion
+
+    #region STATE_HANDLERS
+
+    private void Main_FormClosing(object? sender, FormClosingEventArgs e) {
+        if (sender is null)
+            return;
+
+        if (e.CloseReason == CloseReason.UserClosing)
+            CheckUnsavedChanges(AppOperation.SHUTDOWN);
+
+        _statusManager.SaveLogsToJson();
+    }
+
+    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
+        btnUndo.Enabled = _stateManager!.CanUndo;
+        btnRedo.Enabled = _stateManager!.CanRedo;
+        btnPixelate.Enabled = _stateManager!.CanPixelate;
     }
 
     private void EmptyWorkspaceHandler(object sender, PaintEventArgs e) {
@@ -57,450 +359,5 @@ public partial class MainForm : Form {
         }
     }
 
-    private void pbxWorkArea_Click(object sender, MouseEventArgs e) {
-        var pb = (PictureBox)sender;
-
-        if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)
-            RemoveImage();
-
-        else if (e.Button == MouseButtons.Left) {
-            LoadImageInteractive();
-
-        }
-    }
-
-    private void RemoveImage() {
-        CheckUnsavedChanges("REMOVE_IMAGE");
-
-        var sw = Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "Image removed successfully.";
-
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "No image loaded, manager disposed.";
-                return;
-            }
-
-            _stateManager.Dispose(); // disposes the bitmap but keeps the manager
-
-            description = _stateManager.ImagePath;
-
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = null;
-
-            btnUndo.Enabled = false;
-            btnRedo.Enabled = false;
-
-            pbxWorkArea.Invalidate(); // show placeholder text
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = $"Exception: {ex.Message}";
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog(
-                "REMOVE_IMAGE",
-                operationResult,
-                sw.Elapsed,
-                description
-            );
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void CheckUnsavedChanges(string opertation) {
-        var sw = Stopwatch.StartNew();
-        Result result = Result.ERROR;
-        string information = "-";
-
-        try {
-            if (!_stateManager.Dirty) {
-                result = Result.SUCCESS;
-                information = "No unsaved changes";
-                return;
-            }
-
-            var dialogResult = MessageBox.Show(
-                "Do you want to save changes to the file?",
-                "Save File",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-
-            string currentFilePath = _stateManager?.ImagePath ?? "Untitled";
-
-            if (dialogResult == DialogResult.Yes) {
-                SaveCurrentImageAs();
-                result = Result.SUCCESS;
-                information = $"Changes saved to: {currentFilePath}";
-            }
-            else {
-                result = Result.WARNING;
-                information = $"Unsaved changes discarded - File: {currentFilePath}";
-            }
-        }
-        catch (Exception ex) {
-            result = Result.ERROR;
-            string currentFilePath = _stateManager?.ImagePath ?? "Untitled";
-            information = $"Failed to save changes to: {currentFilePath} - {ex.Message}";
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog($"CHECK_CHANGES_{opertation}",
-                                       result,
-                                       sw.Elapsed,
-                                       information);
-
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void LoadImageInteractive() {
-        if (_stateManager?.Dirty == true) {
-            var result = MessageBox.Show(
-                "Do you want to save changes to the file?",
-                "Save File",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-
-            if (result == DialogResult.Yes)
-                SaveCurrentImageAs();
-        }
-
-        using OpenFileDialog ofd = new();
-        ofd.Filter = ImageUtils.GetFileDialogFilter();
-        if (ofd.ShowDialog() == DialogResult.OK)
-            LoadImage(ofd.FileName); // your existing load method
-    }
-
-    private void LoadImage(string filePath) {
-        CheckUnsavedChanges("LOAD_IMAGE");
-
-        var sw = Stopwatch.StartNew();
-        Result result = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (_stateManager.ImageLoaded)
-                _stateManager.Dispose();
-            _stateManager.LoadImage(filePath);
-
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-
-            description = filePath;
-
-            btnUndo.Enabled = _stateManager.CanUndo;
-            btnRedo.Enabled = _stateManager.CanRedo;
-        }
-        catch (Exception ex) {
-            result = Result.ERROR;
-            description = ex.Message;
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog("LOAD FILE", result, sw.Elapsed, description);
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void btnSharpen_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.SHARPEN);
-
-    private void btnPixelate_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.PIXELATE);
-
-    private void btnKuwahara_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.KUWAHARA);
-
-    private void btnContrast_Click(object sender, EventArgs e) => ExecuteFilter(FilterType.CONTRAST);
-
-    private void ExecuteFilter(FilterType type) {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "No image loaded";
-                return; // skip execution
-            }
-
-            _stateManager.ExecuteOperation(type);
-
-            // Update picture box
-            var oldImage = pbxWorkArea.Image;
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-            oldImage?.Dispose();
-        }
-        catch(PixelSizeException pse) {
-            operationResult = Result.ERROR;
-            description = pse.Message;
-            
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // optional: include more details
-        }
-        finally {
-            sw.Stop();
-            _statusManager.Enqueue(new OperationLog(
-                type.ToString(),
-                operationResult,
-                sw.Elapsed,
-                description
-            ));
-        }
-    }
-
-    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        btnUndo.Enabled = _stateManager!.CanUndo;
-        btnRedo.Enabled = _stateManager!.CanRedo;
-        btnPixelate.Enabled = _stateManager!.CanPixelate;
-    }
-
-    private void btnUndo_Click(object sender, EventArgs e) => UndoOperation();
-    //108MB
-    private void btnRedo_Click(object sender, EventArgs e) => RedoOperation();
-
-    private void UndoOperation() {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.CanUndo) {
-                operationResult = Result.ERROR;
-                description = "CANNOT UNDO";
-                return;
-            }
-
-            _stateManager.Undo();
-
-            if (!btnPixelate.Enabled)
-                btnPixelate.Enabled = true;
-
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // Optionally add more details
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog(
-                "UNDO",
-                operationResult,
-                sw.Elapsed,
-                description
-            );
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void RedoOperation() {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.CanRedo) {
-                operationResult = Result.ERROR;
-                description = "CANNOT REDO";
-                return;
-            }
-
-            _stateManager.Redo();
-
-            pbxWorkArea.Image?.Dispose();
-            pbxWorkArea.Image = _stateManager.CurrentImage;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // Optionally add more details
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog(
-                "REDO",
-                operationResult,
-                sw.Elapsed,
-                description
-            );
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void MainForm_KeyDown(object? sender, KeyEventArgs e) {
-        if (sender is null)
-            return;
-
-        if (e.Control && e.Shift && e.KeyCode == Keys.S) {
-            SaveCurrentImageAs(); // Ctrl+Shift+S
-            return; // exit so it doesn’t trigger the next switch
-        }
-
-        // Then handle other Ctrl shortcuts
-        if (e.Control) {
-            switch (e.KeyCode) {
-                case Keys.S:
-                    SaveImageInteractive(); // Ctrl+S
-                    break;
-                case Keys.O:
-                    LoadImageInteractive();
-                    break;
-                case Keys.R:
-                    RemoveImage();
-                    break;
-                case Keys.K:
-                    ExecuteFilter(FilterType.KUWAHARA);
-                    break;
-                case Keys.C:
-                    ExecuteFilter(FilterType.CONTRAST);
-                    break;
-                case Keys.P:
-                    ExecuteFilter(FilterType.PIXELATE);
-                    break;
-                case Keys.H:
-                    ExecuteFilter(FilterType.SHARPEN);
-                    break;
-                case Keys.Z:
-                    UndoOperation();
-                    break;
-                case Keys.Y:
-                    RedoOperation();
-                    break;
-                default:
-                    break;
-                    // Add more Ctrl-only shortcuts here
-            }
-        }
-    }
-
-    private void SaveImageInteractive() {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            if (!_stateManager.ImageLoaded) {
-                operationResult = Result.ERROR;
-                description = "IMAGE NOT LOADED";
-                return;
-            }
-
-            _stateManager.SaveCurrentImage();
-            description = _stateManager.ImagePath;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // Optionally add more details
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog(
-                "SAVE FILE",
-                operationResult,
-                sw.Elapsed,
-                description
-            );
-            _statusManager.Enqueue(log);
-        }
-    }
-
-    private void btnSave_Click(object sender, EventArgs e) {
-        SaveImageInteractive();
-    }
-
-    private void SaveCurrentImageAs() {
-        using SaveFileDialog sfd = new();        
-        sfd.Filter = ImageUtils.GetFileDialogFilter();
-        if (sfd.ShowDialog() != DialogResult.OK) {
-            var log = new OperationLog(
-                    "SAVE FILE",
-                    Result.SUCCESS,
-                    TimeSpan.Zero,
-                    "User cancelled save"
-            );
-            _statusManager.Enqueue(log);
-            return;
-        }
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        Result operationResult = Result.SUCCESS;
-        string description = "-";
-
-        try {
-            bool fileExists = File.Exists(sfd.FileName);
-
-            _stateManager.SaveAsCurrentImage(sfd.FileName);
-            description = sfd.FileName;
-            // If file already existed, mark as warning
-            if (fileExists)
-                operationResult = Result.WARNING;
-        }
-        catch (Exception ex) {
-            operationResult = Result.ERROR;
-            description = ex.Message; // Optionally add more details
-        }
-        finally {
-            sw.Stop();
-            var log = new OperationLog(
-                "SAVE FILE",
-                operationResult,
-                sw.Elapsed,
-                description
-            );
-            _statusManager.Enqueue(log);
-        }
-    }
-    private void btnSaveAs_Click(object sender, EventArgs e) 
-        => SaveCurrentImageAs();
-    
-
-    private void btnOpenFile_Click(object sender, EventArgs e) {
-        LoadImageInteractive();
-    }
-
-
-
-    private void btnOptions_Click(object sender, EventArgs e) {
-        using var optionsForm = new SettingsForm(_stateManager.FilterSettings);
-
-        // Show modal settings dialog
-        if (optionsForm.ShowDialog() != DialogResult.OK)
-            return;
-
-        // Get updated settings and any validation logs
-        var settings = optionsForm.PreviousSettings;
-        var logs = optionsForm.GetLogs;
-
-        // If there are validation errors, store them and notify
-        if (logs != null && logs.Count > 0) {
-            _statusManager.AddToHistory(logs);
-            _statusManager.Enqueue(new OperationLog(
-                "UPDATE_SETTINGS",
-                Result.ERROR,
-                TimeSpan.Zero,
-                "Invalid settings detected"
-            ));
-            return; // Stop further processing
-        }
-
-        // No errors, update filter settings and show success
-        _stateManager.SetNewFilterOptions(settings);
-        _statusManager.Enqueue(new OperationLog(
-            "UPDATE_SETTINGS",
-            Result.SUCCESS,
-            TimeSpan.Zero,
-            "Settings updated successfully"
-        ));
-    }
-
-    private void Main_FormClosing(object? sender, FormClosingEventArgs e) {
-        if (sender is null)
-            return;
-        _statusManager.SaveLogsToJson();
-    }
+    #endregion
 }
-

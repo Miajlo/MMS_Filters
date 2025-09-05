@@ -1,5 +1,4 @@
 ﻿using ImageServiceLibrary.Models;
-using System.Text;
 
 namespace ImageServiceLibrary.Utils;
 
@@ -21,18 +20,12 @@ public static class ImageFilterUtils {
         if (intensity < 0)
             throw new ArgumentException("Intensity must be non-negative.");
 
-        switch (shape) {
-            case KernelShape.CROSS:
-                return CreateCrossKernel(size, intensity, normalize);
-
-            case KernelShape.FULL:
-                return CreateFullKernel(size, intensity, normalize);
-            case KernelShape.CHEBYSHEV:
-                return CreateChebyshevKernel(size, chebyshevOrder,intensity);
-
-            default:
-                throw new ArgumentException($"Unsupported kernel shape: {shape}");
-        }
+        return shape switch {
+            KernelShape.CROSS => CreateCrossKernel(size, intensity, normalize),
+            KernelShape.FULL => CreateFullKernel(size, intensity, normalize),
+            KernelShape.CHEBYSHEV => CreateChebyshevKernel(size, chebyshevOrder, intensity),
+            _ => throw new ArgumentException($"Unsupported kernel shape: {shape}"),
+        };
     }
 
     /// <summary>
