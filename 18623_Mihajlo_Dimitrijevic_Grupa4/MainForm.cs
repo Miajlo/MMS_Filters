@@ -238,7 +238,7 @@ public partial class MainForm : Form {
     }
 
     private void ExecuteFilter(AppOperation type) {
-        ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+        ExecuteOperation(type, () => {
             if (!_stateManager.ImageLoaded)
                 return OperationResult.Success(); // skip execution
 
