@@ -12,6 +12,7 @@
   </ItemGroup>
 	<PropertyGroup>
 		<SupportedOSPlatformVersion>6.1</SupportedOSPlatformVersion>
+		<GenerateDocumentationFile>True</GenerateDocumentationFile>
 	</PropertyGroup>
 	
 </Project>

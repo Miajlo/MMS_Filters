@@ -7,22 +7,65 @@ using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 namespace ImageServiceLibrary.Core;
 
+/// <summary>
+/// Manages the state of the currently loaded image, including its pixel data,
+/// applied filters, undo/redo history, and file path.
+/// </summary>
+/// <remarks>
+/// This class handles loading and saving images, executing image filter operations,
+/// managing undo/redo stacks, and keeping track of filter settings.
+/// It raises <see cref="StateChanged"/> whenever the state changes.
+/// </remarks>
 public class StateManager : IDisposable {
     #region PROPERIES
     private readonly Stack<IOperation> _undoStack = new();
     private readonly Stack<IOperation> _redoStack = new();
 
+    /// <summary>
+    /// Gets the currently loaded image as a <see cref="Bitmap"/>.
+    /// </summary>
     public Bitmap CurrentImage { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the filter settings currently applied to the image.
+    /// </summary>
     public FilterSettings FilterSettings { get; private set; }
+
+    /// <summary>
+    /// Gets the file path of the currently loaded image.
+    /// </summary>
     public string ImagePath { get; private set; }
+
+    /// <summary>
+    /// Indicates whether the current image has unsaved changes.
+    /// </summary>
     public bool Dirty => _undoStack.Count != _savedUndoCount;
+
+    /// <summary>
+    /// Indicates whether the <see cref="StateManager"/> currently has an image loaded.
+    /// Returns <c>true</c> if <see cref="CurrentImage"/> has been set via <see cref="LoadImage"/> or constructor; otherwise <c>false</c>.
+    /// </summary>
     public bool ImageLoaded { get; private set; }
+
+    /// <summary>
+    /// Returns true if there are operations available to undo.
+    /// </summary>
     public bool CanUndo => _undoStack.Count > 1;
+
+    /// <summary>
+    /// Returns true if there are operations available to redo.
+    /// </summary>
     public bool CanRedo => _redoStack.Count > 0;
 
+    /// <summary>
+    /// Returns true if pixelation is possible with the current settings and image size.
+    /// </summary>
     public bool CanPixelate { get; private set; }
     private int _savedUndoCount;
 
+    /// <summary>
+    /// Event triggered whenever the state changes (image, filter, or undo/redo stack).
+    /// </summary>
     public event EventHandler? StateChanged;
     #endregion
 
@@ -32,10 +75,9 @@ public class StateManager : IDisposable {
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
-        
-    }
-
+    /// <summary>
+    /// Initializes a new <see cref="StateManager"/> without a preloaded image.
+    /// </summary>
     public StateManager() {
         ImagePath = string.Empty;
         CurrentImage = null!;
@@ -44,12 +86,25 @@ public class StateManager : IDisposable {
         FilterSettings = FilterSettings.Default;
     }
 
+    /// <summary>
+    /// Initializes a new <see cref="StateManager"/> and loads the specified image.
+    /// </summary>
+    /// <param name="imagePath">Path to the image file to load.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the image format is invalid.</exception>
     public StateManager(string imagePath) : this() {
         LoadImage(imagePath);
     }
     #endregion
 
     #region IO_METHODS
+
+    /// <summary>
+    /// Loads an image from the specified file path and initializes undo history.
+    /// Supports built-in and custom image formats.
+    /// </summary>
+    /// <param name="imagePath">Path to the image file to load.</param>
+    /// <exception cref="ArgumentException">Thrown if <paramref name="imagePath"/> is null or empty.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if the image format is not supported.</exception>
     [MemberNotNull(nameof(CurrentImage)), MemberNotNull(nameof(ImagePath))]
     public void LoadImage(string imagePath) {
         ArgumentException.ThrowIfNullOrWhiteSpace(imagePath);
@@ -79,6 +134,11 @@ public class StateManager : IDisposable {
         OnStateChanged();
     }
 
+    /// <summary>
+    /// Saves the current image to its existing file path, using the appropriate format.
+    /// </summary>
+    /// <exception cref="ArgumentException">Thrown if <see cref="ImagePath"/> is null or empty.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if there is no loaded image or the format is invalid.</exception>
     public void SaveCurrentImage() {
         if (string.IsNullOrEmpty(ImagePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(ImagePath));
@@ -102,6 +162,12 @@ public class StateManager : IDisposable {
         MarkSaved();
     }
 
+    /// <summary>
+    /// Saves the current image to a new file path, using the appropriate format.
+    /// </summary>
+    /// <param name="filePath">Destination file path for the image.</param>
+    /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is null or empty.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if there is no loaded image or the format is invalid.</exception>
     public void SaveAsCurrentImage(string filePath) {
         if (string.IsNullOrEmpty(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
@@ -127,6 +193,13 @@ public class StateManager : IDisposable {
     #endregion
 
     #region STATE_UPDATE_METHODS
+
+    /// <summary>
+    /// Replaces the current image with a new image and resets the undo/redo history.
+    /// </summary>
+    /// <param name="newImage">The new <see cref="Bitmap"/> to set as current.</param>
+    /// <param name="newImagePath">The file path associated with the new image.</param>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="newImage"/> is null.</exception>
     public void SetCurrentImage(Bitmap newImage, string newImagePath) {
         ArgumentNullException.ThrowIfNull(newImage);
 
@@ -141,16 +214,28 @@ public class StateManager : IDisposable {
         MarkSaved();
     }
 
+    /// <summary>
+    /// Updates the filter settings to new values.
+    /// </summary>
+    /// <param name="settings">The new <see cref="FilterSettings"/> to apply.</param>
+    /// <exception cref="ArgumentException">Thrown if <paramref name="settings"/> are invalid.</exception>
     public void SetNewFilterOptions(FilterSettings settings) {
         if (!FilterSettings.IsValid(settings))
             throw new ArgumentException("Invalid filter settings.", nameof(settings));
         FilterSettings = settings;
     }
 
-    
+
     #endregion
 
     #region OPERATIONS
+
+    /// <summary>
+    /// Executes the specified filter operation on the current image,
+    /// updates filter settings, and manages undo/redo stacks.
+    /// </summary>
+    /// <param name="type">The <see cref="FilterType"/> operation to execute.</param>
+    /// <exception cref="PixelSizeException">Thrown if the pixel size is too large during pixelation.</exception>
     public void ExecuteOperation(FilterType type) {
         var command = OperationFactory.Create(type, CurrentImage, FilterSettings);
 
@@ -196,6 +281,10 @@ public class StateManager : IDisposable {
     #endregion
 
     #region UNDO_REDO
+
+    /// <summary>
+    /// Undoes the last executed operation, restoring the previous image and filter settings.
+    /// </summary>
     public void Undo() {
         if (!CanUndo) return;
 
@@ -212,6 +301,9 @@ public class StateManager : IDisposable {
         OnStateChanged();
     }
 
+    /// <summary>
+    /// Redoes the last undone operation, applying it again to the current image.
+    /// </summary>
     public void Redo() {
         if (!CanRedo) return;
 
@@ -256,6 +348,9 @@ public class StateManager : IDisposable {
         }
     }
 
+    /// <summary>
+    /// Disposes the current image and clears all undo/redo history.
+    /// </summary>
     public void Dispose() {
         CurrentImage.Dispose();
         ClearStack(_undoStack);

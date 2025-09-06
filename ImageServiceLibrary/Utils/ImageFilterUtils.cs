@@ -2,16 +2,21 @@
 
 namespace ImageServiceLibrary.Utils;
 
-
+/// <summary>
+/// Utility class for creating image filter kernels, including sharpening kernels with
+/// different shapes and Chebyshev-based falloff.
+/// </summary>
 public static class ImageFilterUtils {
     /// <summary>
-    /// Creates a sharpening kernel based on mathematical principles
+    /// Creates a sharpening kernel based on the specified size, shape, intensity, and normalization.
     /// </summary>
-    /// <param name="size">Kernel size (must be odd and >= 3)</param>
-    /// <param name="shape">Shape/pattern of the kernel</param>
-    /// <param name="intensity">Sharpening intensity (0.0 = no effect, 1.0 = standard, higher = more aggressive)</param>
-    /// <param name="normalize">Whether to normalize the kernel to maintain brightness</param>
-    /// <returns>Floating-point kernel for precise calculations</returns>
+    /// <param name="size">Kernel size (must be odd and >= 3).</param>
+    /// <param name="shape">Shape or pattern of the kernel (cross, full, or Chebyshev).</param>
+    /// <param name="intensity">Sharpening intensity (0 = no effect, 1 = standard, higher = more aggressive).</param>
+    /// <param name="normalize">Whether to normalize the kernel to maintain overall brightness.</param>
+    /// <param name="chebyshevOrder">Order of Chebyshev polynomial (used only for <see cref="KernelShape.CHEBYSHEV"/>).</param>
+    /// <returns>A floating-point 2D array representing the kernel.</returns>
+    /// <exception cref="ArgumentException">Thrown if <paramref name="size"/> is invalid or <paramref name="intensity"/> is negative.</exception>
     public static float[,] CreateSharpenKernel(int size = 3, KernelShape shape = KernelShape.CROSS,
                                                float intensity = 1.0f, bool normalize = true, byte chebyshevOrder=1) {
         if (size % 2 == 0 || size < 3)
@@ -104,8 +109,12 @@ public static class ImageFilterUtils {
 
 
     /// <summary>
-    /// Creates a kernel using Chebyshev polynomials for smooth falloff
+    /// Creates a sharpening kernel using Chebyshev polynomials for smooth falloff.
     /// </summary>
+    /// <param name="size">Kernel size (must be odd and >= 3).</param>
+    /// <param name="order">Order of the Chebyshev polynomial.</param>
+    /// <param name="intensity">Sharpening intensity.</param>
+    /// <returns>A 2D float array representing the Chebyshev kernel.</returns>
     public static float[,] CreateChebyshevKernel(int size, int order = 2, float intensity = 1.0f) {
         if (size % 2 == 0 || size < 3)
             throw new ArgumentException("Size must be an odd number and >= 3.");
@@ -144,7 +153,7 @@ public static class ImageFilterUtils {
     }
 
     /// <summary>
-    /// Calculates Chebyshev polynomial of the first kind
+    /// Computes Chebyshev polynomial of the first kind for a given value and order.
     /// </summary>
     private static float ChebyshevPolynomial(float x, int order) {
         if (Math.Abs(x) > 1) x = Math.Sign(x); // Clamp to [-1, 1]

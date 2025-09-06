@@ -4,24 +4,52 @@ using System.Drawing.Imaging;
 using System.Runtime.CompilerServices;
 using ImageServiceLibrary.Core;
 
-namespace ImageServiceLibrary; 
-public sealed unsafe class TTST : ICustomImageFormat {
+namespace ImageServiceLibrary;
+
+/// <summary>
+/// Represents a custom TTST image format using "Take Two Skip Two" (2:2) chroma downsampling.
+/// </summary>
+public sealed unsafe class TTST : CustomImageFormat {
+
+    /// <summary>
+    /// Magic number identifying the TTST format.
+    /// </summary>
     private const string Magic = "TTST";
+
+    /// <summary>
+    /// Sampling mode used for chroma channels (Take Two Skip Two).
+    /// This means that for every 2 pixels sampled in the horizontal and vertical directions,
+    /// one chroma value is stored, reducing data size while preserving approximate color information.
+    /// </summary>
     private const byte SamplingMode = 2; // Take Two Skip Two mode
+    /// <inheritdoc/>
+    public override string Extension => ".ttst";
 
-    public int Width { get; private set; }
-    public int Height { get; private set; }
-    public string Extension => ".ttst";
-
+    /// <summary>
+    /// Luminance (Y) channel data.
+    /// </summary>
     private byte[] Y = Array.Empty<byte>();
+
+    /// <summary>
+    /// Chrominance U channel data (subsampled using Take Two Skip Two).
+    /// </summary>
     private byte[] U = Array.Empty<byte>();
+
+    /// <summary>
+    /// Chrominance V channel data (subsampled using Take Two Skip Two).
+    /// </summary>
     private byte[] V = Array.Empty<byte>();
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TTST"/> class.
+    /// This default constructor does not perform any additional setup.
+    /// </summary>
     public TTST() { }
 
     // FromBitmap: Take Two Skip Two horizontal sampling for U/V
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    public void FromBitmap(Bitmap bmp) {
+    public override void FromBitmap(Bitmap bmp) {
         if (bmp is null) throw new ArgumentNullException(nameof(bmp));
 
         Width = bmp.Width;
@@ -111,7 +139,8 @@ public sealed unsafe class TTST : ICustomImageFormat {
         }
     }
 
-    public void Save(string filename) {
+    /// <inheritdoc/>
+    public override void Save(string filename) {
         using var fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.SequentialScan);
         using var bw = new BinaryWriter(fs);
 
@@ -141,8 +170,9 @@ public sealed unsafe class TTST : ICustomImageFormat {
         }
     }
 
+    /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Load(string filename) {
+    public override void Load(string filename) {
         using var fs = new FileStream(filename, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
         using var br = new BinaryReader(fs);
 
@@ -182,9 +212,10 @@ public sealed unsafe class TTST : ICustomImageFormat {
         V = tasks[2].Result;
     }
 
+    /// <inheritdoc/>
     // ToBitmap: Reconstruct using TTST pattern
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    public Bitmap ToBitmap() {
+    public override Bitmap ToBitmap() {
         if (Width <= 0 || Height <= 0) throw new InvalidOperationException("Invalid dimensions");
 
         int uvWidth = (Width + 1) >> 1;

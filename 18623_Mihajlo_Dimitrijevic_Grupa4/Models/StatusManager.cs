@@ -2,7 +2,15 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+
+/// <summary>
+/// Manages the display of operation statuses in a Windows Forms application.
+/// Handles queuing messages, updating a status strip, and maintaining a history of operations.
+/// Also supports saving logs to JSON for later analysis.
+/// </summary>
 public class StatusManager {
+    private const string DEFAULT_INFO_TEXT = "CLICK FOR MORE INFORMATION";
+    
     private readonly Form _form;
     private readonly StatusStrip _statusStrip;
     private readonly ToolStripStatusLabel _labelPrefix;
@@ -12,9 +20,24 @@ public class StatusManager {
     private readonly List<OperationLog> _history = new();
     private readonly int _defaultDurationMs;
     private volatile bool _processing;
+    /// <summary>
+    /// Indicates whether operation logs should be saved when added.
+    /// </summary>
     public bool SaveLogs { get; set; }
-    private const string DEFAULT_INFO_TEXT = "CLICK FOR MORE INFORMATION";
 
+    /// <summary>
+    /// Returns a read-only list of <see cref="OperationLog"/> entries.
+    /// The returned <see cref="IReadOnlyList{T}"/> guarantees that the consumer
+    /// cannot modify the underlying collection of logged operations.
+    /// </summary>
+    public IReadOnlyList<OperationLog> LogHistory => _history.AsReadOnly();
+
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="StatusManager"/> with the given form and default display duration.
+    /// </summary>
+    /// <param name="form">The Windows Form where the status strip will be displayed.</param>
+    /// <param name="defaultDurationMs">Default duration in milliseconds to display each status message (default is 1000ms).</param>
     public StatusManager(Form form, int defaultDurationMs = 1000) {
         _form = form ?? throw new ArgumentNullException(nameof(form));
         _defaultDurationMs = defaultDurationMs;
@@ -45,8 +68,11 @@ public class StatusManager {
         _form.Controls.Add(_statusStrip);
     }
 
-    public IReadOnlyList<OperationLog> LogHistory => _history.AsReadOnly();
-
+    /// <summary>
+    /// Adds an operation log to the queue for display and appends it to the history.
+    /// </summary>
+    /// <param name="log">The operation log to enqueue.</param>
+    /// <param name="durationMs">Optional duration in milliseconds to display this log. Defaults to the manager's default duration.</param>
     public void Enqueue(OperationLog log, int? durationMs = null) {
         lock (_queue) {
             _queue.Enqueue(log);
@@ -59,6 +85,15 @@ public class StatusManager {
         }
     }
 
+    /// <summary>
+    /// Processes the queued <see cref="OperationLog"/> entries asynchronously.
+    /// Each log is displayed in the status strip for the specified duration
+    /// before being cleared. The method continues until the queue is empty.
+    /// </summary>
+    /// <param name="durationMs">
+    /// Duration in milliseconds to display each log entry in the status strip.
+    /// </param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
     private async Task ProcessQueueAsync(int durationMs) {
         while (true) {
             OperationLog log;
@@ -78,6 +113,7 @@ public class StatusManager {
         }
     }
 
+
     private void UpdateStatus(OperationLog log) {
         void action() {
             _labelPrefix.Text = "INFO:";
@@ -92,6 +128,9 @@ public class StatusManager {
         }
     }
 
+    /// <summary>
+    /// Clears the status strip display, resetting text and colors to the default idle state.
+    /// </summary>
     private void ClearStatus() {
         if (_form.IsHandleCreated && !_form.IsDisposed) {
             void action() {
@@ -107,8 +146,14 @@ public class StatusManager {
         }
     }
 
-
-
+    /// <summary>
+    /// Returns a tuple of background and foreground <see cref="Color"/> values
+    /// corresponding to the specified <see cref="Result"/> type.
+    /// </summary>
+    /// <param name="result">The <see cref="Result"/> to get colors for.</param>
+    /// <returns>
+    /// A tuple where <c>Back</c> is the background color and <c>Fore</c> is the foreground color.
+    /// </returns>
     private static (Color Back, Color Fore) GetColors(Result result) => result switch {
         Result.SUCCESS => (Color.FromArgb(40, 167, 69), Color.White),
         Result.WARNING => (Color.FromArgb(255, 193, 7), Color.Black),
@@ -116,19 +161,33 @@ public class StatusManager {
         _ => (Color.Gray, Color.White)
     };
 
+    /// <summary>
+    /// Adds a single <see cref="OperationLog"/> to the history without displaying it in the status strip.
+    /// </summary>
+    /// <param name="log">The operation log to add.</param>
     public void AddToHistory(OperationLog log) {
         lock (_history) {
             _history.Add(log);
         }
     }
 
+    /// <summary>
+    /// Adds multiple <see cref="OperationLog"/> entries to the history at once.
+    /// </summary>
+    /// <param name="logs">The collection of logs to add.</param>
     public void AddToHistory(IEnumerable<OperationLog> logs) {
         if (logs == null) return;
         lock (_history) {
             _history.AddRange(logs);
         }
     }
-    //TODO add info on avrage times and such
+    //TODO add info on avrage times and such .... I did :)
+
+    /// <summary>
+    /// Saves the current log history and summary statistics to a JSON file in the user's Application Data (Roaming) folder.
+    /// The log file is created under the following path:
+    /// <code>%APPDATA%\18623_Mihajlo_Dimitrijevic_Grupa4\operation_logs_yyyyMMdd_HHmmss.json</code>
+    /// </summary>
     public void SaveLogsToJson() {
         try {
             var logsDirectory = 
@@ -137,9 +196,9 @@ public class StatusManager {
                          "18623_Mihajlo_Dimitrijevic_Grupa4");
 
             // Check if directory exists, create if it doesn't
-            if (!Directory.Exists(logsDirectory)) {
+            if (!Directory.Exists(logsDirectory))
                 Directory.CreateDirectory(logsDirectory);
-            }
+            
 
             var fileName = $"operation_logs_{DateTime.Now:yyyyMMdd_HHmmss}.json";
             var filePath = Path.Combine(logsDirectory, fileName);
@@ -162,9 +221,21 @@ public class StatusManager {
         }
     }
 
+    /// <summary>
+    /// Generates aggregated statistics from a collection of <see cref="OperationLog"/> entries.
+    /// For each operation type, computes the minimum, maximum, and average execution time,
+    /// as well as counts of results classified as success, warning, or error.
+    /// </summary>
+    /// <param name="logs">The collection of <see cref="OperationLog"/> entries to analyze.</param>
+    /// <returns>
+    /// A <see cref="List{T}"/> of <see cref="OperationTypeInfo"/> objects, 
+    /// where each item represents a specific operation type and its corresponding statistics:
+    /// minimum duration, maximum duration, average duration, total number of occurrences,
+    /// and counts of success, warning, and error results.
+    /// </returns>
     public static List<OperationTypeInfo> CreateStatsFromHistory(IReadOnlyList<OperationLog> logs) {
         // Dictionary to accumulate stats per operation type
-        var stats = new Dictionary<AppOperation, (double Min, double Max, double Sum, int Count, int Success, int Warning, int Error)>();
+        var stats = new Dictionary<AppOperation, (long Min, long Max, long Sum, int Count, int Success, int Warning, int Error)>();
 
         foreach (var log in logs) {
             if (!stats.TryGetValue(log.Operation, out var entry)) {

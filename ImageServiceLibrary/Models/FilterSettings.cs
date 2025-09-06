@@ -1,18 +1,78 @@
 ﻿namespace ImageServiceLibrary.Models;
 
+/// <summary>
+/// Represents the configuration settings for various image filters,
+/// including:
+/// <list type="bullet">
+///   <item><see cref="Operations.Sharpen"/></item>
+///   <item><see cref="Operations.Pixelate"/></item>
+///   <item><see cref="Operations.Contrast"/></item>
+///   <item><see cref="Operations.Kuwahara"/></item>
+/// </list>
+/// </summary>
 public readonly record struct FilterSettings {
+
+    /// <summary>
+    /// Gets the size of the kernel used in sharpening operations.
+    /// Must be odd and greater than or equal to <see cref="FilterSettingsLimits.MinSharpenKernelSize"/>.
+    /// </summary>
     public int SharpenKernelSize { get; init; }
+
+    /// <summary>
+    /// Gets the sharpening intensity factor. 
+    /// Values less than zero are invalid.
+    /// </summary>
     public float SharpenIntensity { get; init; }
+
+    /// <summary>
+    /// Gets the shape of the sharpening kernel.
+    /// </summary>
     public KernelShape SharpenKernelShape { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the sharpening kernel should be normalized.
+    /// </summary>
     public bool SharpenNormalize { get; init; }
+
+    /// <summary>
+    /// Gets the Chebyshev order used in sharpening.
+    /// Must not exceed <see cref="FilterSettingsLimits.MaxSharpenChebyshevOrder"/>.
+    /// </summary>
     public byte SharpenChebyshevOrder { get; init; }
+
+    /// <summary>
+    /// Rules depend on the selected <see cref="PixelSizeMode"/>.
+    /// </summary>
     public PixelSizeMode PixelSizeMode { get; init; }
+
+    /// <summary>
+    /// Gets the pixel size modification factor. 
+    /// Rules depend on the selected <see cref="PixelSizeMode"/>.
+    /// </summary>
     public int PixelModifier { get; init; }
+
+    /// <summary>
+    /// Gets the current pixel size used in pixelation. 
+    /// Must be greater than or equal to <see cref="FilterSettingsLimits.MinPixelSize"/>.
+    /// </summary>
     public int CurrentPixelSize { get; init; }
+
+    /// <summary>
+    /// Gets the factor by which image contrast is adjusted. 
+    /// Must not be negative.
+    /// </summary>
     public float ContrastFactor { get; init; }
+
+    /// <summary>
+    /// Gets the window size used for the Kuwahara filter. 
+    /// Must be odd and greater than or equal to <see cref="FilterSettingsLimits.MinKuwaharaWindowSize"/>.
+    /// </summary>
     public int KuwaharaWindowSize { get; init; }
 
-    // Default constructor (called by new FilterSettings())
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FilterSettings"/> struct
+    /// with default values.
+    /// </summary>
     public FilterSettings() {
         SharpenKernelSize = 3;
         SharpenKernelShape = KernelShape.CROSS;
@@ -26,7 +86,10 @@ public readonly record struct FilterSettings {
         KuwaharaWindowSize = 5;
     }
 
-    // Optional full constructor if you want to override
+    /// <summary>
+    /// Initializes a new instance of the <see cref="FilterSettings"/> struct
+    /// with explicit parameter values.
+    /// </summary>
     public FilterSettings(
         int sharpenKernelSize,
         float sharpenMiddleFactor,
@@ -50,6 +113,18 @@ public readonly record struct FilterSettings {
         KuwaharaWindowSize = kuwaharaWindowSize;
     }
 
+    /// <summary>
+    /// Gets a <see cref="FilterSettings"/> instance with default values.
+    /// </summary>
+    public static FilterSettings Default => new();
+
+    /// <summary>
+    /// Validates the provided filter settings against defined limits and rules.
+    /// </summary>
+    /// <param name="settings">The settings to validate.</param>
+    /// <returns>
+    /// <see langword="true"/> if the settings are valid; otherwise, <see langword="false"/>.
+    /// </returns>
     public static bool IsValid(FilterSettings settings) {
         if (settings.SharpenKernelSize < FilterSettingsLimits.MinSharpenKernelSize)
             return false;
@@ -77,6 +152,24 @@ public readonly record struct FilterSettings {
         return true;
     }
 
+    /// <summary>
+    /// Checks the provided settings and returns a detailed result indicating
+    /// whether they are valid, along with any specific errors.
+    /// </summary>
+    /// <param name="settings">The settings to check.</param>
+    /// <returns>
+    /// A <see cref="SettingsCheckResult"/> object:
+    /// <list type="bullet">
+    ///   <item>
+    ///     <description>If all settings are valid: <see cref="SettingsCheckResult.IsValid"/> is <see langword="true"/> 
+    ///     and <see cref="SettingsCheckResult.Errors"/> is an empty array.</description>
+    ///   </item>
+    ///   <item>
+    ///     <description>If any settings are invalid: <see cref="SettingsCheckResult.IsValid"/> is <see langword="false"/> 
+    ///     and <see cref="SettingsCheckResult.Errors"/> contains one or more error messages describing the invalid settings.</description>
+    ///   </item>
+    /// </list>
+    /// </returns>
     public static SettingsCheckResult GetInvalidSettings(FilterSettings settings) {
         List<string> errors = [];
 
@@ -112,8 +205,4 @@ public readonly record struct FilterSettings {
 
         return new SettingsCheckResult(errors.Count == 0, errors.ToArray());
     }
-
-
-
-    public static FilterSettings Default => new();
 }

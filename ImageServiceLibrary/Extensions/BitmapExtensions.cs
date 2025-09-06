@@ -25,8 +25,8 @@ public static class BitmapExtensions {
         }
 
         var targetFormat = Image.IsAlphaPixelFormat(pixelFormat)
-            ? PixelFormat.Format32bppArgb
-            : PixelFormat.Format24bppRgb;
+                         ? PixelFormat.Format32bppArgb
+                         : PixelFormat.Format24bppRgb;
 
         var rect = new Rectangle(0, 0, originalBitmap.Width, originalBitmap.Height);
         return (originalBitmap.Clone(rect, targetFormat), true);

@@ -8,11 +8,34 @@ using System.Runtime.CompilerServices;
 
 namespace ImageServiceLibrary.Operations;
 
-public sealed class Sharpen : NonLinearOperation {
+/// <summary>
+/// Represents a sharpening image operation that enhances edges and details in a bitmap.
+/// </summary>
+public sealed unsafe class Sharpen : NonLinearOperation {
+    /// <summary>
+    /// Gets the <see cref="FilterType"/> of this operation (Sharpen).
+    /// </summary>
     public override FilterType Type => FilterType.SHARPEN;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Sharpen"/> class
+    /// with the specified image and filter settings.
+    /// </summary>
+    /// <param name="currImg">The image to which the filter will be applied.</param>
+    /// <param name="settings">The filter settings to use for the operation.</param>
     public Sharpen(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
+    /// <summary>
+    /// Applies the sharpening effect to the specified <paramref name="source"/> image.
+    /// </summary>
+    /// <param name="source">The source <see cref="Bitmap"/> to sharpen.</param>
+    /// <returns>A new <see cref="Bitmap"/> containing the sharpened image.</returns>
+    /// <remarks>
+    /// The method ensures the input bitmap is in a supported pixel format. It selects an optimized
+    /// processing path based on the pixel format: 24bpp RGB, 32bpp ARGB/PArgb, or 32bpp RGB.
+    /// If a temporary bitmap is created during format conversion, it is properly disposed.
+    /// The original <paramref name="source"/> bitmap is not modified.
+    /// </remarks>
     protected override Bitmap ApplyInternal(Bitmap source) {
         // Use the extension to ensure we have a supported format
         var (workingBitmap, needsDisposal) = source.EnsureSupportedFormat();

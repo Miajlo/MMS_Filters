@@ -5,9 +5,26 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
+/// <summary>
+/// A form that displays a log of image operations in a <see cref="DataGridView"/>.
+/// Supports dragging the form by clicking anywhere on it.
+/// </summary>
 public partial class LogForm : Form {
+
+    /// <summary>
+    /// Provides methods for dragging the form by clicking on it.
+    /// </summary>
     [DllImport("user32.dll")]
     public static extern bool ReleaseCapture();
+
+    /// <summary>
+    /// Sends a Windows message to the specified window handle.
+    /// </summary>
+    /// <param name="hWnd">Handle to the window.</param>
+    /// <param name="Msg">Message code.</param>
+    /// <param name="wParam">Message parameter.</param>
+    /// <param name="lParam">Message parameter.</param>
+    /// <returns>Returns a pointer indicating the result of the message.</returns>
 
     [DllImport("user32.dll")]
     public static extern IntPtr SendMessage(IntPtr hWnd, int Msg, int wParam, int lParam);
@@ -17,6 +34,12 @@ public partial class LogForm : Form {
 
     private DataGridView dgvLogView;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="LogForm"/> class
+    /// and populates it with operation logs.
+    /// Enables dragging the form via mouse down.
+    /// </summary>
+    /// <param name="logs">A read-only list of <see cref="OperationLog"/> items to display in the log view.</param>
     public LogForm(IReadOnlyList<OperationLog> logs) {
         InitializeComponent();
 
@@ -33,7 +56,7 @@ public partial class LogForm : Form {
     }
 
     [MemberNotNull(nameof(dgvLogView))]
-    public void InitDataGridView(IReadOnlyList<OperationLog> logs) {
+    private void InitDataGridView(IReadOnlyList<OperationLog> logs) {
         // remove old grid if present
         DataGridView? old = Controls.Find("operationLogGrid", true).FirstOrDefault() as DataGridView;
         if (old != null) {

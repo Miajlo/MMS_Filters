@@ -6,11 +6,21 @@ using ImageServiceLibrary.Extensions;
 using System.Diagnostics;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
+
+/// <summary>
+/// The main application form for image processing.
+/// Manages state, status updates, undo/redo functionality, and UI tooltips.
+/// </summary>
 public partial class MainForm : Form {
     private readonly StateManager _stateManager;
     private readonly StatusManager _statusManager;
     private readonly ToolTip _toolTip;
     #region SETUP
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MainForm"/> class.
+    /// Sets up the state manager, status manager, undo/redo buttons, key preview, and tooltips.
+    /// </summary>
     public MainForm() {
         InitializeComponent();
         FormClosing += Main_FormClosing;
@@ -26,7 +36,7 @@ public partial class MainForm : Form {
         InitToolTips();  
     }
 
-    public void InitToolTips() {
+    private void InitToolTips() {
         _toolTip.SetToolTip(btnUndo, "Undo the last operation (Ctrl+Z)");
         _toolTip.SetToolTip(btnRedo, "Redo the last undone operation (Ctrl+Y)");
         _toolTip.SetToolTip(btnOpenFile, "Open file(Ctrl+O)");
@@ -76,7 +86,7 @@ public partial class MainForm : Form {
             return;
 
         // Get updated settings and any validation logs
-        var settings = optionsForm.PreviousSettings;
+        var settings = optionsForm.CurrentSettings;
         var logs = optionsForm.GetLogs;
 
         // If there are validation errors, store them and notify
@@ -118,7 +128,7 @@ public partial class MainForm : Form {
 
     private void SaveCurrentImageAs() {
         using SaveFileDialog sfd = new();
-        sfd.Filter = ImageUtils.GetFileDialogFilter();
+        sfd.Filter = GetFileDialogFilter();
 
         if (sfd.ShowDialog() != DialogResult.OK) {
             // Log user cancellation without going through ExecuteOperation
@@ -149,7 +159,7 @@ public partial class MainForm : Form {
         CheckUnsavedChanges(AppOperation.LOAD_FILE);
 
         using OpenFileDialog ofd = new();
-        ofd.Filter = ImageUtils.GetFileDialogFilter();
+        ofd.Filter = GetFileDialogFilter();
 
         if (ofd.ShowDialog() == DialogResult.OK) {
             ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
@@ -279,6 +289,27 @@ public partial class MainForm : Form {
 
     #region USER_INPUT_HANDLES
 
+    /// <summary>
+    /// Handles keyboard shortcuts for the main form.
+    /// Supports Ctrl, Ctrl+Shift, and other combinations for image operations:
+    /// <list type="bullet">
+    /// <item><description>Ctrl+Shift+S — Save current image as (SaveCurrentImageAs).</description></item>
+    /// <item><description>Ctrl + S — Save current image (SaveImageInteractive).</description></item>
+    /// <item><description>Ctrl + O — Open an image (LoadImageInteractive).</description></item>
+    /// <item><description>Ctrl + R — Remove the current image (RemoveImage).</description></item>
+    /// <item><description>Ctrl + K — Apply Kuwahara filter (ExecuteFilter).</description></item>
+    /// <item><description>Ctrl + C — Apply Contrast filter (ExecuteFilter).</description></item>
+    /// <item><description>Ctrl + P — Apply Pixelate filter (ExecuteFilter).</description></item>
+    /// <item><description>Ctrl + H — Apply Sharpen filter (ExecuteFilter).</description></item>
+    /// <item><description>Ctrl + Z — Undo last operation (UndoOperation).</description></item>
+    /// <item><description>Ctrl + Y — Redo last undone operation (RedoOperation).</description></item>
+    /// </list>
+    /// </summary>
+    /// <param name="msg">The Windows <see cref="Message"/> being processed.</param>
+    /// <param name="keyData">The key combination pressed.</param>
+    /// <returns>
+    /// <c>true</c> if the key was handled; otherwise, <c>false</c> to allow default processing.
+    /// </returns>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
         // Handle Ctrl+Shift+S
         if (keyData == (Keys.Control | Keys.Shift | Keys.S)) {
@@ -360,4 +391,32 @@ public partial class MainForm : Form {
     }
 
     #endregion
+
+    /// <summary>
+    /// Generates a filter string suitable for use in <see cref="System.Windows.Forms.OpenFileDialog"/>
+    /// or <see cref="System.Windows.Forms.SaveFileDialog"/>. The filter includes:
+    /// <list type="bullet">
+    /// <item><description>All Files (*.*) — matches all files.</description></item>
+    /// <item><description>Individual supported extensions — each as a separate entry (e.g., PNG files (*.png)).</description></item>
+    /// </list>
+    /// </summary>
+    /// <returns>
+    /// A <see cref="string"/> representing the file dialog filter. Each filter entry is
+    /// separated by a <c>|</c>, as required by Windows file dialogs.
+    /// </returns>
+    public static string GetFileDialogFilter() {
+        var extensions = ImageUtils.GetAllSupportedExtensions();
+
+        // Start with literal "All Files" entry
+        List<string> filters = [
+            "All Files (*.*)|*.*"
+        ];
+
+        // Add all individual extensions
+        filters.AddRange(extensions.Select(ext =>
+            $"{ext.TrimStart('.').ToUpper()} files (*{ext})|*{ext}"
+        ));
+
+        return string.Join("|", filters);
+    }
 }

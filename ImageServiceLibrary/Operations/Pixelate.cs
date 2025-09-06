@@ -5,11 +5,34 @@ using System.Drawing;
 
 namespace ImageServiceLibrary.Operations;
 
-public class Pixelate : NonLinearOperation {
+/// <summary>
+/// Applies a pixelation effect to an image.
+/// Groups pixels into blocks, reducing detail while preserving overall colors, 
+/// and processes 24-bit and 32-bit bitmaps efficiently.
+/// </summary>
+public sealed unsafe class Pixelate : NonLinearOperation {
+    /// <summary>
+    /// Gets the type of this filter operation (PIXELATE).
+    /// </summary>
     public override FilterType Type => FilterType.PIXELATE;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Pixelate"/> class
+    /// with the specified image and filter settings.
+    /// </summary>
+    /// <param name="currImg">The image to which the filter will be applied.</param>
+    /// <param name="settings">The filter settings to use for the operation.</param>
     public Pixelate(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
+    /// <summary>
+    /// Applies the pixelation effect to the specified <paramref name="source"/> image.
+    /// </summary>
+    /// <param name="source">The source <see cref="Bitmap"/> to be pixelated.</param>
+    /// <returns>A new <see cref="Bitmap"/> containing the pixelated image.</returns>
+    /// <remarks>
+    /// This method processes the image using the current <see cref="FilterSettings"/>.
+    /// The original <paramref name="source"/> image remains unchanged.
+    /// </remarks>
     protected override Bitmap ApplyInternal(Bitmap source) {
         if (Settings.CurrentPixelSize < FilterSettingsLimits.MinPixelSize)
             throw new ArgumentException("pixelSize must be >= 1");
@@ -56,7 +79,8 @@ public class Pixelate : NonLinearOperation {
                                     sumB += srcRow[tmp];
                                     sumG += srcRow[tmp + 1];
                                     sumR += srcRow[tmp + 2];
-                                    if (hasAlpha) sumA += srcRow[tmp + 3];
+                                    if (hasAlpha)
+                                        sumA += srcRow[tmp + 3];
                                     tmp += bpp;
                                 }
                             }
@@ -95,7 +119,7 @@ public class Pixelate : NonLinearOperation {
         }
     }
 
-    public static int GetPixelSize(FilterSettings settings) {
+    internal static int GetPixelSize(FilterSettings settings) {
         if (settings.PixelSizeMode == PixelSizeMode.EXPONETNIAL)
             return settings.CurrentPixelSize * settings.PixelModifier;
         return settings.CurrentPixelSize + settings.PixelModifier;

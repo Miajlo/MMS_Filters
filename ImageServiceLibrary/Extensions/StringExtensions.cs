@@ -1,7 +1,9 @@
 ﻿using System.Drawing.Imaging;
+namespace ImageServiceLibrary.Extensions;
 
-
-namespace ImageServiceLibrary.Extensions; 
+/// <summary>
+/// Provides extension methods for working with strings in the context of image processing.
+/// </summary>
 public static class StringExtensions {
     /// <summary>
     /// Converts a file extension string to the corresponding ImageFormat
@@ -11,7 +13,7 @@ public static class StringExtensions {
     /// <exception cref="ArgumentException">Thrown when extension is null or empty</exception>
     /// <exception cref="NotSupportedException">Thrown when no codec is found for the extension</exception>
     public static ImageFormat ToImageFormat(this string extension) {
-        if (string.IsNullOrEmpty(extension))
+        if (string.IsNullOrWhiteSpace(extension))
             throw new ArgumentException("Extension cannot be null or empty", nameof(extension));
 
         // Ensure extension starts with a dot
@@ -23,14 +25,13 @@ public static class StringExtensions {
 
         foreach (ImageCodecInfo codec in codecs) {
             // Check if any of the codec's file extensions match our extension
-            string[] extensions = codec.FilenameExtension!.Split(';');
-            foreach (string ext in extensions) {
+            var extensions = codec.FilenameExtension!.Split(';');
+            foreach (var ext in extensions) {
                 // Remove the "*" from "*.jpg" format
                 string cleanExt = ext.Replace("*", "").ToLowerInvariant();
-                if (cleanExt.Equals(extension, StringComparison.OrdinalIgnoreCase)) {
-                    // Create ImageFormat directly from the codec's FormatID GUID
-                    return new ImageFormat(codec.FormatID);
-                }
+                if (cleanExt.Equals(extension, StringComparison.OrdinalIgnoreCase))                    
+                    return new ImageFormat(codec.FormatID);  // Create ImageFormat directly from the codec's FormatID GUID
+
             }
         }
 

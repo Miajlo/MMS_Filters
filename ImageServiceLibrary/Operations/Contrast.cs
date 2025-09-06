@@ -7,11 +7,30 @@ using System.Runtime.CompilerServices;
 
 namespace ImageServiceLibrary.Operations;
 
+/// <summary>
+/// Applies a contrast adjustment filter to an image.
+/// Processes 24-bit and 32-bit bitmaps efficiently using lookup tables and tiling.
+/// </summary>
 public sealed unsafe class Contrast : NonLinearOperation {
+    /// <summary>
+    /// Gets the type of this filter operation (CONTRAST).
+    /// </summary>
     public override FilterType Type => FilterType.CONTRAST;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Contrast"/> class
+    /// with the specified image and filter settings.
+    /// </summary>
+    /// <param name="currImg">The image to which the filter will be applied.</param>
+    /// <param name="settings">The filter settings to use for the operation.</param>
     public Contrast(Bitmap currImg, FilterSettings settings) : base(currImg, settings) { }
 
+
+    /// <summary>
+    /// Applies the contrast adjustment to the given source image.
+    /// </summary>
+    /// <param name="source">The source bitmap.</param>
+    /// <returns>A new bitmap with the contrast applied.</returns>
     protected override Bitmap ApplyInternal(Bitmap source) {
         // Support both 24-bit and 32-bit formats
         var (converted, needsDisposal) = source.EnsureSupportedFormat();
@@ -40,6 +59,7 @@ public sealed unsafe class Contrast : NonLinearOperation {
 
         return result;
     }
+
 
     private unsafe void ProcessBitmapCopy(BitmapData src, BitmapData dst, float contrastFactor) {
         int width = src.Width;
@@ -78,15 +98,17 @@ public sealed unsafe class Contrast : NonLinearOperation {
         });
     }
 
+
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private unsafe void ProcessTile(byte* srcBase, byte* dstBase,
         int srcStride, int dstStride, int startX, int endX, int startY, int endY,
         byte[] lut, int bytesPerPixel, bool hasAlpha) {
 
-        for (int y = startY; y < endY; y++) {
-            byte* srcRowPtr = srcBase + (y * srcStride);
-            byte* dstRowPtr = dstBase + (y * dstStride);
+        byte* srcRowPtr = srcBase + (startY * srcStride);
+        byte* dstRowPtr = dstBase + (startY * dstStride);
 
+        for (int y = startY; y < endY; ++y) {          
             int pixelOffset = startX * bytesPerPixel;
 
             // Process pixels in groups of 4 for better cache utilization
@@ -103,6 +125,8 @@ public sealed unsafe class Contrast : NonLinearOperation {
                 ProcessSinglePixel(srcRowPtr + pixelOffset, dstRowPtr + pixelOffset, lut, bytesPerPixel, hasAlpha);
                 pixelOffset += bytesPerPixel;
             }
+            srcRowPtr += srcStride;
+            dstRowPtr += dstStride;
         }
     }
 
