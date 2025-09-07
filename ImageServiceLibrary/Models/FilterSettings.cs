@@ -55,7 +55,7 @@ public readonly record struct FilterSettings {
     /// Gets the current pixel size used in pixelation. 
     /// Must be greater than or equal to <see cref="FilterSettingsLimits.MinPixelSize"/>.
     /// </summary>
-    public int CurrentPixelSize { get; init; }
+    public int CurrentPixelBlockSize { get; init; }
 
     /// <summary>
     /// Gets the factor by which image contrast is adjusted. 
@@ -81,7 +81,7 @@ public readonly record struct FilterSettings {
         SharpenChebyshevOrder = 4;
         PixelSizeMode = PixelSizeMode.EXPONETNIAL;
         PixelModifier = 2;
-        CurrentPixelSize = 2;
+        CurrentPixelBlockSize = 2;
         ContrastFactor = 1.0f;
         KuwaharaWindowSize = 5;
     }
@@ -108,7 +108,7 @@ public readonly record struct FilterSettings {
         SharpenKernelShape = shape;
         PixelSizeMode = pixelSizeMode;
         PixelModifier = pixelModifier;
-        CurrentPixelSize = currentPixelSize;
+        CurrentPixelBlockSize = currentPixelSize;
         ContrastFactor = contrastFactor;
         KuwaharaWindowSize = kuwaharaWindowSize;
     }
@@ -132,7 +132,7 @@ public readonly record struct FilterSettings {
             return false;
         if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
             return false;
-        if (settings.CurrentPixelSize < FilterSettingsLimits.MinPixelSize)
+        if (settings.CurrentPixelBlockSize < FilterSettingsLimits.MinPixelSize)
             return false;
         if (settings.ContrastFactor < 0f)
             return false;
@@ -183,8 +183,8 @@ public readonly record struct FilterSettings {
         if (!Enum.IsDefined(typeof(PixelSizeMode), settings.PixelSizeMode))
             errors.Add($"PixelSizeMode={settings.PixelSizeMode}");
 
-        if (settings.CurrentPixelSize < FilterSettingsLimits.MinPixelSize)
-            errors.Add($"CurrentPixelSize={settings.CurrentPixelSize}");
+        if (settings.CurrentPixelBlockSize < FilterSettingsLimits.MinPixelSize)
+            errors.Add($"CurrentPixelSize={settings.CurrentPixelBlockSize}");
 
         if (settings.ContrastFactor < FilterSettingsLimits.MinContrastFactor)
             errors.Add($"ContrastFactor={settings.ContrastFactor}");

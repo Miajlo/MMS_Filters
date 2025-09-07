@@ -83,7 +83,7 @@ public sealed unsafe class Contrast : NonLinearOperation {
         int numTilesX = (width + tileWidth - 1) / tileWidth;
         int totalTiles = numTilesY * numTilesX;
 
-        int optimalParallelism = Math.Min(6, Math.Max(2, totalTiles >> 2)); // Bit shift instead of division
+        int optimalParallelism = Math.Min(6, Math.Max(2, totalTiles >> 2));
 
         Parallel.For(0, totalTiles, new ParallelOptions { MaxDegreeOfParallelism = optimalParallelism }, tileIdx => {
             int tileY = tileIdx / numTilesX;
@@ -111,13 +111,12 @@ public sealed unsafe class Contrast : NonLinearOperation {
         for (int y = startY; y < endY; ++y) {          
             int pixelOffset = startX * bytesPerPixel;
 
-            // Process pixels in groups of 4 for better cache utilization
             int x = startX;
             int endX4 = endX & ~3; // Align to 4-pixel boundary
 
             for (; x < endX4; x += 4) {
                 ProcessPixelQuad(srcRowPtr + pixelOffset, dstRowPtr + pixelOffset, lut, bytesPerPixel, hasAlpha);
-                pixelOffset += bytesPerPixel << 2; // 4 pixels * bytesPerPixel
+                pixelOffset += bytesPerPixel << 2;
             }
 
             // Handle remaining pixels

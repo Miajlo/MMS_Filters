@@ -204,7 +204,7 @@ public sealed unsafe class Kuwahara : NonLinearOperation {
 
         byte* rowPtr = srcPtr + y1 * stride;
         for (int py = y1; py <= y2; ++py) {
-            byte* pixelPtr = rowPtr + x2 * pixelStride;
+            byte* pixelPtr = rowPtr + x1 * pixelStride;
             for (int px = x1; px <= x2; ++px) {                
                 int lum = GetLuminance(pixelPtr[2], pixelPtr[1], pixelPtr[0]);
                 sumL += lum;
@@ -458,13 +458,11 @@ public sealed unsafe class Kuwahara : NonLinearOperation {
         int bestQuadrant = 0;
         long minVariance = long.MaxValue;
 
-        // Process each quadrant using integral images
         ProcessQuadrantIntegral(0, minX, midX, minY, midY, pw, sumL, sumL2, ref bestQuadrant, ref minVariance);
         ProcessQuadrantIntegral(1, midX + 1, maxX, minY, midY, pw, sumL, sumL2, ref bestQuadrant, ref minVariance);
         ProcessQuadrantIntegral(2, minX, midX, midY + 1, maxY, pw, sumL, sumL2, ref bestQuadrant, ref minVariance);
         ProcessQuadrantIntegral(3, midX + 1, maxX, midY + 1, maxY, pw, sumL, sumL2, ref bestQuadrant, ref minVariance);
 
-        // Average the best quadrant
         int qMinX, qMaxX, qMinY, qMaxY;
         GetQuadrantBounds(bestQuadrant, minX, maxX, minY, maxY, midX, midY,
                           out qMinX, out qMaxX, out qMinY, out qMaxY);

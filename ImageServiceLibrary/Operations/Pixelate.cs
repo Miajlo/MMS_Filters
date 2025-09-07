@@ -34,13 +34,13 @@ public sealed unsafe class Pixelate : NonLinearOperation {
     /// The original <paramref name="source"/> image remains unchanged.
     /// </remarks>
     protected override Bitmap ApplyInternal(Bitmap source) {
-        if (Settings.CurrentPixelSize < FilterSettingsLimits.MinPixelSize)
+        if (Settings.CurrentPixelBlockSize < FilterSettingsLimits.MinPixelSize)
             throw new ArgumentException("pixelSize must be >= 1");
 
         var (converted, needsDisposal) = source.EnsureSupportedFormat();
 
         try {
-            int pixelSize = Settings.CurrentPixelSize;
+            int pixelSize = Settings.CurrentPixelBlockSize;
             Bitmap pixelated = new Bitmap(converted.Width, converted.Height, converted.PixelFormat);
             Rectangle rect = new Rectangle(0, 0, converted.Width, converted.Height);
 
@@ -121,7 +121,7 @@ public sealed unsafe class Pixelate : NonLinearOperation {
 
     internal static int GetPixelSize(FilterSettings settings) {
         if (settings.PixelSizeMode == PixelSizeMode.EXPONETNIAL)
-            return settings.CurrentPixelSize * settings.PixelModifier;
-        return settings.CurrentPixelSize + settings.PixelModifier;
+            return settings.CurrentPixelBlockSize * settings.PixelModifier;
+        return settings.CurrentPixelBlockSize + settings.PixelModifier;
     }
 }

@@ -40,36 +40,30 @@ public static class ImageFilterUtils {
         float[,] kernel = new float[size, size];
         int center = size / 2;
 
-        // Calculate distances from center using Chebyshev distance (max of horizontal/vertical distance)
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 int dx = Math.Abs(x - center);
                 int dy = Math.Abs(y - center);
                 int manhattanDistance = dx + dy;
 
-                if (x == center && y == center) {
-                    // Center pixel - will be calculated later
+                if (x == center && y == center) 
                     kernel[y, x] = 0;
-                }
-                else if ((x == center) || (y == center)) {
-                    // Cross pattern - inversely proportional to distance
+                
+                else if ((x == center) || (y == center)) 
                     kernel[y, x] = -intensity / manhattanDistance;
-                }
-                else {
-                    // Not part of cross pattern
+                
+                else 
                     kernel[y, x] = 0;
-                }
+                
             }
         }
 
-        // Calculate center value to maintain proper sum
         float sum = 0;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
                 if (!(x == center && y == center))
                     sum += kernel[y, x];
 
-        // Center value should negate the sum plus add the sharpening effect
         kernel[center, center] = normalize ? -sum + 1 : -sum + intensity;
 
         return kernel;
@@ -85,10 +79,9 @@ public static class ImageFilterUtils {
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 if (x == center && y == center) {
-                    kernel[y, x] = 0; // Will be calculated later
+                    kernel[y, x] = 0;
                 }
                 else {
-                    // Use Euclidean distance for weighting
                     float distance = MathF.Sqrt((x - center) * (x - center) + (y - center) * (y - center));
                     kernel[y, x] = -intensity / (distance * distance);
                 }
@@ -126,7 +119,7 @@ public static class ImageFilterUtils {
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 if (x == center && y == center) {
-                    kernel[y, x] = 0; // Will be set later
+                    kernel[y, x] = 0;
                 }
                 else {
                     float dx = (x - center) / (float)center;
@@ -140,7 +133,6 @@ public static class ImageFilterUtils {
             }
         }
 
-        // Set center to maintain unit sum
         float sum = 0;
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
@@ -156,7 +148,7 @@ public static class ImageFilterUtils {
     /// Computes Chebyshev polynomial of the first kind for a given value and order.
     /// </summary>
     private static float ChebyshevPolynomial(float x, int order) {
-        if (Math.Abs(x) > 1) x = Math.Sign(x); // Clamp to [-1, 1]
+        if (Math.Abs(x) > 1) x = Math.Sign(x); 
 
         switch (order) {
             case 0: return 1;
@@ -165,7 +157,6 @@ public static class ImageFilterUtils {
             case 3: return 4 * x * x * x - 3 * x;
             case 4: return 8 * x * x * x * x - 8 * x * x + 1;
             default:
-                // Use recurrence relation: T_n(x) = 2x*T_{n-1}(x) - T_{n-2}(x)
                 float t0 = 1, t1 = x;
                 for (int i = 2; i <= order; i++) {
                     float t2 = 2 * x * t1 - t0;

@@ -51,9 +51,11 @@ public partial class SettingsForm : Form {
         nudSharpenMiddleFactor.Maximum = FilterSettingsLimits.MaxSharpenMiddleFactor;
         nudKuwaharaWindowSize.Minimum = FilterSettingsLimits.MinKuwaharaWindowSize;
         nudSharpenKernelSize.Minimum = FilterSettingsLimits.MinSharpenKernelSize;
+        nudSharpenKernelSize.Maximum = FilterSettingsLimits.MaxSharpenKernelSize;
         nudContrastFactor.Minimum = (decimal)FilterSettingsLimits.MinContrastFactor;
         nudChebyshevOrder.Minimum = FilterSettingsLimits.MinSharpenChebyshevOrder;
         nudChebyshevOrder.Maximum = FilterSettingsLimits.MaxSharpenChebyshevOrder;
+        nudKuwaharaWindowSize.Maximum = FilterSettingsLimits.MaxKuwaharaWindowSize;
         nudSharpenKernelSize.Increment = 2;
         nudKuwaharaWindowSize.Increment = 2;
 
@@ -61,6 +63,9 @@ public partial class SettingsForm : Form {
         nudSharpenKernelSize.ValueChanged += NumericUpDownOddOnly;
 
         cbxPixelSizeMode.SelectedIndexChanged += CbxPixelSizeMode_SelectedIndexChanged;
+        CbxPixelSizeMode_SelectedIndexChanged(cbxKernelShape, EventArgs.Empty);
+        cbxKernelShape.SelectedIndexChanged += CbxKernelShape_SelectedIndexChanged;
+        CbxKernelShape_SelectedIndexChanged(cbxKernelShape, EventArgs.Empty);
     }
 
     private void InitControlValues() {
@@ -80,9 +85,27 @@ public partial class SettingsForm : Form {
     private void CbxPixelSizeMode_SelectedIndexChanged(object? sender, EventArgs e) {
         UpdatePixelModiferLimits();
     }
+    
+    private void CbxKernelShape_SelectedIndexChanged(object? sender, EventArgs e) {
+        if (cbxKernelShape.SelectedItem is KernelShape kernelShape) {
+            if (Enum.IsDefined(typeof(KernelShape), kernelShape)) {
+                nudChebyshevOrder.Enabled = kernelShape == KernelShape.CHEBYSHEV;
+
+                if (!nudChebyshevOrder.Enabled)
+                    nudChebyshevOrder.Value = CurrentSettings.SharpenChebyshevOrder;
+            }
+            else {
+                nudChebyshevOrder.Enabled = false;
+                nudChebyshevOrder.Value = nudChebyshevOrder.Minimum;
+            }
+        }
+        else {
+            nudChebyshevOrder.Enabled = false;
+            nudChebyshevOrder.Value = CurrentSettings.SharpenChebyshevOrder;
+        }
+    }
 
     private void UpdatePixelModiferLimits() {        
-        // Ensure the current value is within the new limits
         if (nudPixelSizeModifier.Value < nudPixelSizeModifier.Minimum)
             nudPixelSizeModifier.Value = nudPixelSizeModifier.Minimum;
         else if (nudPixelSizeModifier.Value > nudPixelSizeModifier.Maximum)
@@ -100,7 +123,7 @@ public partial class SettingsForm : Form {
         int pixelModifier = (int)nudPixelSizeModifier.Value;
         float contrastFactor = (float)nudContrastFactor.Value;
         int kuwaharaWindowSize = (int)nudKuwaharaWindowSize.Value;
-        int pixelSize = CurrentSettings.CurrentPixelSize;
+        int pixelSize = CurrentSettings.CurrentPixelBlockSize;
         KernelShape kernelShape = (KernelShape)cbxKernelShape.SelectedItem!;
         bool normalize = chxNormlizeKernel.Checked;
         byte chebushevOrder = (byte)nudChebyshevOrder.Value;
@@ -130,8 +153,7 @@ public partial class SettingsForm : Form {
 
         var nud = (NumericUpDown)sender!;
 
-        if (nud.Value % 2 == 0) // even
-        {
+        if (nud.Value % 2 == 0) {
             // Decide whether to go up or down depending on user action
             if (nud.Value > nud.Minimum)
                 nud.Value--; // go to previous odd

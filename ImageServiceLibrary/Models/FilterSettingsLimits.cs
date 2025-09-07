@@ -16,6 +16,11 @@ public static class FilterSettingsLimits {
     public const int MinSharpenKernelSize = 3;
 
     /// <summary>
+    /// Maximum kernel size allowed for sharpen operations.
+    /// </summary>
+    public const int MaxSharpenKernelSize = 11;
+
+    /// <summary>
     /// Minimum middle factor allowed for sharpen operations.
     /// </summary>
     public const float MinSharpenMiddleFactor = 0.1f;
@@ -49,6 +54,12 @@ public static class FilterSettingsLimits {
     /// Minimum Chebyshev order allowed for sharpen operations.
     /// </summary>
     public const int MinSharpenChebyshevOrder = 0;
+
+    /// <summary>
+    /// Maximum window size allowed for Kuwahara filter operations.
+    /// Even at 55, execution is acceptable.
+    /// </summary>
+    public const int MaxKuwaharaWindowSize = 45;
 
     /// <summary>
     /// Gets the minimum pixel size based on the specified <see cref="PixelSizeMode"/>.

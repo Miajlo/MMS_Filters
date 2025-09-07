@@ -81,15 +81,12 @@ public partial class MainForm : Form {
     private void btnOptions_Click(object sender, EventArgs e) {
         using var optionsForm = new SettingsForm(_stateManager.FilterSettings);
 
-        // Show modal settings dialog
         if (optionsForm.ShowDialog() != DialogResult.OK)
             return;
 
-        // Get updated settings and any validation logs
         var settings = optionsForm.CurrentSettings;
         var logs = optionsForm.GetLogs;
 
-        // If there are validation errors, store them and notify
         if (logs != null && logs.Count > 0) {
             _statusManager.AddToHistory(logs);
             _statusManager.Enqueue(new OperationLog(
@@ -100,7 +97,6 @@ public partial class MainForm : Form {
             ));
             return; // Stop further processing
         }
-        // No errors, update filter settings and show success
         _stateManager.SetNewFilterOptions(settings);
         _statusManager.Enqueue(new OperationLog(
             AppOperation.UPDATE_SETTINGS,
@@ -131,10 +127,9 @@ public partial class MainForm : Form {
         sfd.Filter = GetFileDialogFilter();
 
         if (sfd.ShowDialog() != DialogResult.OK) {
-            // Log user cancellation without going through ExecuteOperation
             _statusManager.Enqueue(new OperationLog(
                 AppOperation.SAVE_FILE_AS,
-                Result.WARNING,          // or SUCCESS, depending on how you want to treat cancellation
+                Result.WARNING,        
                 TimeSpan.Zero,
                 "User cancelled save"
             ));
@@ -199,7 +194,6 @@ public partial class MainForm : Form {
     }
 
     private void RemoveImage() {
-        // Always run unsaved changes check first
         CheckUnsavedChanges(AppOperation.REMOVE_IMAGE);
 
         ExecuteOperation(AppOperation.REMOVE_IMAGE, () => {
@@ -217,7 +211,7 @@ public partial class MainForm : Form {
             btnUndo.Enabled = false;
             btnRedo.Enabled = false;
 
-            pbxWorkArea.Invalidate(); // show placeholder text
+            pbxWorkArea.Invalidate(); 
 
             return OperationResult.Success($"Removed: {removedPath}");
         });
@@ -237,7 +231,6 @@ public partial class MainForm : Form {
                 MessageBoxIcon.Question);
 
             if (dialogResult == DialogResult.Yes) {
-                // Save is itself an operation -> you can either inline, or just call SaveCurrentImageAs
                 SaveCurrentImageAs();
                 return OperationResult.Success($"{operation} Changes saved to: {currentFilePath}");
             }
@@ -265,7 +258,6 @@ public partial class MainForm : Form {
 
         try {
             result = work() ?? OperationResult.Success();
-            // Update image in UI only for successful operations that need it.
             if (result.Result == Result.SUCCESS && updateImage && _stateManager.ImageLoaded) {
                 var oldImage = pbxWorkArea.Image;
                 pbxWorkArea.Image = NativeCopy.FastCloneManaged(_stateManager.CurrentImage);
@@ -276,7 +268,6 @@ public partial class MainForm : Form {
             result = OperationResult.Error(pse.Message);
         }
         catch (Exception ex) {
-            // unexpected exceptions -> ERROR
             result = OperationResult.Error(ex.Message);
         }
         finally {
@@ -407,12 +398,10 @@ public partial class MainForm : Form {
     public static string GetFileDialogFilter() {
         var extensions = ImageUtils.GetAllSupportedExtensions();
 
-        // Start with literal "All Files" entry
         List<string> filters = [
             "All Files (*.*)|*.*"
         ];
 
-        // Add all individual extensions
         filters.AddRange(extensions.Select(ext =>
             $"{ext.TrimStart('.').ToUpper()} files (*{ext})|*{ext}"
         ));

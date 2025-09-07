@@ -113,7 +113,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         byte* srcPtr = (byte*)srcData.Scan0;
         byte* dstPtr = (byte*)dstData.Scan0;
 
-        // Smaller tiles for 32bpp due to more data per pixel
         int tileHeight = 48;
         int tileWidth = 96;
 
@@ -136,7 +135,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         float[,] kernel, int tileWidth, int tileHeight, 
         ProcessPixelsDelegate processPixels) {
 
-        // Process ALL pixels, not just the inner area
         int numTilesY = (height + tileHeight - 1) / tileHeight;
         int numTilesX = (width + tileWidth - 1) / tileWidth;
         int totalTiles = numTilesY * numTilesX;
@@ -149,7 +147,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
             int tileY = tileIdx / numTilesX;
             int tileX = tileIdx % numTilesX;
 
-            // Process from 0 to width/height, not from radius
             int startY = tileY * tileHeight;
             int endY = Math.Min(startY + tileHeight, height);
             int startX = tileX * tileWidth;
@@ -176,7 +173,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
             byte* srcRow = srcPtr + y * stride;
             byte* dstRow = dstPtr + y * stride;
 
-            // Process 4 pixels at once for better ILP
             int x = startX;
             int endX4 = endX - 3;
 
@@ -185,7 +181,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
                                    x, y, kernel, radius);
             }
 
-            // Handle remaining pixels
             for (; x < endX; x++) {
                 ProcessSinglePixel24bpp(srcPtr, dstRow, stride, width, height,
                                        x, y, kernel, radius);
@@ -201,22 +196,18 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         int x0 = x * 3, x1 = x0 + 3, x2 = x1 + 3, x3 = x2 + 3;
         int kernelSize = kernel.GetLength(0);
 
-        // Initialize accumulators
         float b0 = 0f, g0 = 0f, r0 = 0f;
         float b1 = 0f, g1 = 0f, r1 = 0f;
         float b2 = 0f, g2 = 0f, r2 = 0f;
         float b3 = 0f, g3 = 0f, r3 = 0f;
 
-        // Apply kernel with edge clamping
         for (int ky = -radius; ky <= radius; ky++) {
-            // Clamp Y coordinate
             int srcY = Math.Max(0, Math.Min(height - 1, y + ky));
             byte* srcRow = srcPtr + srcY * stride;
 
             for (int kx = -radius; kx <= radius; kx++) {
                 float weight = kernel[ky + radius, kx + radius];
 
-                // Clamp X coordinates for each pixel
                 int srcX0 = Math.Max(0, Math.Min(width - 1, x + kx));
                 int srcX1 = Math.Max(0, Math.Min(width - 1, x + 1 + kx));
                 int srcX2 = Math.Max(0, Math.Min(width - 1, x + 2 + kx));
@@ -234,7 +225,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
             }
         }
 
-        // Write clamped results
         dstRow[x0] = ClampToByte(b0);
         dstRow[x0 + 1] = ClampToByte(g0);
         dstRow[x0 + 2] = ClampToByte(r0);
@@ -268,12 +258,10 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         float b = 0f, g = 0f, r = 0f;
 
         for (int ky = -radius; ky <= radius; ky++) {
-            // Clamp Y coordinate
             int srcY = Math.Max(0, Math.Min(height - 1, y + ky));
             byte* srcRow = srcPtr + srcY * stride;
 
             for (int kx = -radius; kx <= radius; kx++) {
-                // Clamp X coordinate
                 int srcX = Math.Max(0, Math.Min(width - 1, x + kx));
                 float weight = kernel[ky + radius, kx + radius];
                 
@@ -297,7 +285,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         for (int y = startY; y < endY; y++) {
             byte* dstRow = dstPtr + y * stride;
 
-            // Process 4 pixels at once
             int x = startX;
             int endX4 = endX - 3;
 
@@ -306,7 +293,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
                                    x, y, kernel, radius, false);
             }
 
-            // Handle remaining pixels
             for (; x < endX; x++) {
                 ProcessSinglePixel32bpp(srcPtr, dstRow, stride, width, height,
                                        x, y, kernel, radius, false);
@@ -322,7 +308,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         for (int y = startY; y < endY; y++) {
             byte* dstRow = dstPtr + y * stride;
 
-            // Process 4 pixels at once
             int x = startX;
             int endX4 = endX - 3;
 
@@ -331,7 +316,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
                                    x, y, kernel, radius, true);
             }
 
-            // Handle remaining pixels
             for (; x < endX; x++) {
                 ProcessSinglePixel32bpp(srcPtr, dstRow, stride, width, height,
                                        x, y, kernel, radius, true);
@@ -352,7 +336,6 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         float b2 = 0f, g2 = 0f, r2 = 0f;
         float b3 = 0f, g3 = 0f, r3 = 0f;
 
-        // Get original alpha values for the current positions
         byte* currentRow = srcPtr + y * stride;
         byte a0 = hasAlpha ? currentRow[x0 + 3] : (byte)255;
         byte a1 = hasAlpha && x + 1 < width ? currentRow[x1 + 3] : (byte)255;
@@ -360,14 +343,12 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         byte a3 = hasAlpha && x + 3 < width ? currentRow[x3 + 3] : (byte)255;
 
         for (int ky = -radius; ky <= radius; ky++) {
-            // Clamp Y coordinate
             int srcY = Math.Max(0, Math.Min(height - 1, y + ky));
             byte* srcRow = srcPtr + srcY * stride;
 
             for (int kx = -radius; kx <= radius; kx++) {
                 float weight = kernel[ky + radius, kx + radius];
 
-                // Clamp X coordinates for each pixel
                 int srcX0 = Math.Max(0, Math.Min(width - 1, x + kx));
                 int srcX1 = Math.Max(0, Math.Min(width - 1, x + 1 + kx));
                 int srcX2 = Math.Max(0, Math.Min(width - 1, x + 2 + kx));
@@ -409,17 +390,14 @@ public sealed unsafe class Sharpen : NonLinearOperation {
         int kernelSize = kernel.GetLength(0);
         float b = 0f, g = 0f, r = 0f;
         
-        // Get alpha from current position
         byte* currentRow = srcPtr + y * stride;
         byte a = hasAlpha ? currentRow[x4 + 3] : (byte)255;
 
         for (int ky = -radius; ky <= radius; ky++) {
-            // Clamp Y coordinate
             int srcY = Math.Max(0, Math.Min(height - 1, y + ky));
             byte* srcRow = srcPtr + srcY * stride;
 
             for (int kx = -radius; kx <= radius; kx++) {
-                // Clamp X coordinate
                 int srcX = Math.Max(0, Math.Min(width - 1, x + kx));
                 float weight = kernel[ky + radius, kx + radius];
                 
@@ -436,15 +414,15 @@ public sealed unsafe class Sharpen : NonLinearOperation {
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static byte ClampToByte(float value) {
-        // Clamp float to byte range [0, 255]
-        if (value <= 0f) return 0;
-        if (value >= 255f) return 255;
-        return (byte)(value + 0.5f); // Round to nearest
+        if (value <= 0f) 
+            return 0;
+        if (value >= 255f) 
+            return 255;
+        return (byte)(value + 0.5f);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint PackPixel32(byte b, byte g, byte r, byte a) {
-        // Pack BGRA components into uint32 (little-endian)
         return (uint)(b | (g << 8) | (r << 16) | (a << 24));
     }
 }

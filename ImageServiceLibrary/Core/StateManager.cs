@@ -327,10 +327,10 @@ public class StateManager : IDisposable {
                 if (IsPixelSizeTooLarge()) {
                     
                     throw new PixelSizeException(
-                             $"Whoa! Pixel size {FilterSettings.CurrentPixelSize} is absurd for image {CurrentImage.Width}x{CurrentImage.Height}. " +
+                             $"Whoa! Pixel size {FilterSettings.CurrentPixelBlockSize} is absurd for image {CurrentImage.Width}x{CurrentImage.Height}. " +
                              $"You've turned it into a single color.");
                 }
-                FilterSettings = FilterSettings with { CurrentPixelSize = Pixelate.GetPixelSize(FilterSettings) };
+                FilterSettings = FilterSettings with { CurrentPixelBlockSize = Pixelate.GetPixelSize(FilterSettings) };
                 break;
             default:
                 break;

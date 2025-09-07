@@ -54,12 +54,9 @@ public sealed unsafe class TTST : CustomImageFormat {
 
         Width = bmp.Width;
         Height = bmp.Height;
-
-        // TTST: Take 2, Skip 2 pattern horizontally
-        // We only store chroma for the "taken" pixels (half of them)
-        // UV planes store one sample per 2 horizontal pixels (from the taken pairs only)
-        int uvWidth = (Width + 1) >> 1;  // Half width 
-        int uvHeight = Height;            // Full height
+        
+        int uvWidth = (Width + 1) >> 1;
+        int uvHeight = Height;
 
         Y = new byte[Width * Height];
         U = new byte[uvWidth * uvHeight];
@@ -72,13 +69,11 @@ public sealed unsafe class TTST : CustomImageFormat {
             byte* scan0 = (byte*)data.Scan0;
             int stride = data.Stride;
 
-            // Process each row in parallel
             Parallel.For(0, Height, y => {
                 byte* row = scan0 + y * stride;
                 int yRowOffset = y * Width;
                 int uvRowOffset = y * uvWidth;
 
-                // Process all pixels for Y channel (full resolution)
                 for (int x = 0; x < Width; x++) {
                     byte* p = row + x * 3;
                     float r = p[2], g = p[1], b = p[0];
@@ -88,10 +83,8 @@ public sealed unsafe class TTST : CustomImageFormat {
                     Y[yRowOffset + x] = (byte)yByte;
                 }
 
-                // Process U/V with Take Two Skip Two pattern
                 int uvIndex = 0;
                 for (int x = 0; x < Width; x += 4) {
-                    // TAKE pixels at x+0 and x+1, average them for one UV sample
                     if (x < Width && uvIndex < uvWidth) {
                         byte* p0 = row + x * 3;
                         float r0 = p0[2], g0 = p0[1], b0 = p0[0];
@@ -101,13 +94,11 @@ public sealed unsafe class TTST : CustomImageFormat {
                             byte* p1 = row + (x + 1) * 3;
                             r1 = p1[2]; g1 = p1[1]; b1 = p1[0];
                         }
-
-                        // Average the two TAKEN pixels
+                        
                         float r = (r0 + r1) * 0.5f;
                         float g = (g0 + g1) * 0.5f;
                         float b = (b0 + b1) * 0.5f;
 
-                        // Convert to UV
                         float uf = -0.168736f * r - 0.331264f * g + 0.5f * b + 128.0f;
                         float vf = 0.5f * r - 0.418688f * g - 0.081312f * b + 128.0f;
 
@@ -122,11 +113,7 @@ public sealed unsafe class TTST : CustomImageFormat {
                         uvIndex++;
                     }
 
-                    // SKIP pixels at x+2 and x+3 (no chroma sampling)
-                    // But we still need a UV sample for reconstruction
-                    // We'll reuse the previous UV sample for the skipped pixels
                     if (x + 2 < Width && uvIndex < uvWidth) {
-                        // Copy the previous UV sample for the skipped pair
                         U[uvRowOffset + uvIndex] = U[uvRowOffset + uvIndex - 1];
                         V[uvRowOffset + uvIndex] = V[uvRowOffset + uvIndex - 1];
                         uvIndex++;
@@ -221,9 +208,12 @@ public sealed unsafe class TTST : CustomImageFormat {
         int uvWidth = (Width + 1) >> 1;
         int uvHeight = Height;
 
-        if (Y?.Length != Width * Height) throw new InvalidOperationException("Y plane size mismatch");
-        if (U?.Length != uvWidth * uvHeight) throw new InvalidOperationException("U plane size mismatch");
-        if (V?.Length != uvWidth * uvHeight) throw new InvalidOperationException("V plane size mismatch");
+        if (Y?.Length != Width * Height)
+            throw new InvalidOperationException("Y plane size mismatch");
+        if (U?.Length != uvWidth * uvHeight)
+            throw new InvalidOperationException("U plane size mismatch");
+        if (V?.Length != uvWidth * uvHeight)
+            throw new InvalidOperationException("V plane size mismatch");
 
         var bmp = new Bitmap(Width, Height, PixelFormat.Format24bppRgb);
         var rect = new Rectangle(0, 0, Width, Height);
@@ -233,16 +223,13 @@ public sealed unsafe class TTST : CustomImageFormat {
             byte* scan0 = (byte*)data.Scan0;
             int stride = data.Stride;
 
-            // Process rows in parallel
             Parallel.For(0, Height, y => {
                 byte* row = scan0 + y * stride;
                 int yRowOffset = y * Width;
                 int uvRowOffset = y * uvWidth;
 
                 for (int x = 0; x < Width; x++) {
-                    // Map pixel position to UV index
-                    // Every 2 pixels share one UV sample
-                    int uvIndex = x >> 1;  // x / 2
+                    int uvIndex = x >> 1;
 
                     if (uvIndex >= uvWidth) uvIndex = uvWidth - 1;
 
@@ -251,12 +238,10 @@ public sealed unsafe class TTST : CustomImageFormat {
                     float Ud = U[uvRowOffset + uvIndex] - 128.0f;
                     float Vd = V[uvRowOffset + uvIndex] - 128.0f;
 
-                    // Inverse BT.601 transform
                     float r = Yd + 1.402f * Vd;
                     float g = Yd - 0.344136f * Ud - 0.714136f * Vd;
                     float b = Yd + 1.772f * Ud;
 
-                    // Fast clamping
                     int rI = (int)(r + 0.5f);
                     int gI = (int)(g + 0.5f);
                     int bI = (int)(b + 0.5f);

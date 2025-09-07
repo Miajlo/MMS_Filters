@@ -45,7 +45,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
     /// </summary>
     public FWCA() { /* nothing to do*/ }
 
-    // Forward: Bitmap -> Y plane full res, U/V per 2x2 block (4:2:0)
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public override void FromBitmap(Bitmap bmp) {
@@ -61,7 +60,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
         U = new byte[uvWidth * uvHeight];
         V = new byte[uvWidth * uvHeight];
 
-        // temporary full-resolution U/V as floats for accurate averaging
         var Ufull = new float[Width * Height];
         var Vfull = new float[Width * Height];
 
@@ -73,7 +71,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
             byte* scan0 = (byte*)data.Scan0;
             int stride = data.Stride;
 
-            // Convert each pixel to Y, Ufull, Vfull (BT.601 / JPEG-like)
             Parallel.For(0, Height, y =>
             {
                 byte* row = scan0 + y * stride;
@@ -81,15 +78,13 @@ public sealed unsafe class FWCA : CustomImageFormat {
                 for (int x = 0; x < Width; x++)
                 {
                     byte* p = row + x * 3;
-                    // p[0]=B, p[1]=G, p[2]=R
                     float r = p[2];
                     float g = p[1];
                     float b = p[0];
-
-                    // BT.601 / JPEG-like coefficients
-                    float yf = 0.299f * r + 0.587f * g + 0.114f * b;               // 0..255
-                    float uf = -0.168736f * r - 0.331264f * g + 0.5f * b;         // centered at 0
-                    float vf = 0.5f * r - 0.418688f * g - 0.081312f * b;         // centered at 0
+                    
+                    float yf = 0.299f * r + 0.587f * g + 0.114f * b;
+                    float uf = -0.168736f * r - 0.331264f * g + 0.5f * b;    
+                    float vf = 0.5f * r - 0.418688f * g - 0.081312f * b;
 
                     int idx = yOffset + x;
                     // clamp Y into byte
@@ -103,7 +98,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
                 }
             });
 
-            // Now downsample Ufull / Vfull into U / V by 2x2 block averaging
             Parallel.For(0, uvHeight, uvY =>
             {
                 int y0 = uvY * 2;
@@ -115,15 +109,12 @@ public sealed unsafe class FWCA : CustomImageFormat {
                     int x0 = uvX * 2;
                     int x1 = Math.Min(x0 + 1, Width - 1);
 
-                    // accumulate from up to 4 pixels
                     float uSum = 0f, vSum = 0f;
                     int count = 0;
 
-                    // (y0,x0)
                     int idx00 = y0 * Width + x0;
                     uSum += Ufull[idx00]; vSum += Vfull[idx00]; count++;
 
-                    // (y0,x1)
                     if (x1 != x0)
                     {
                         int idx10 = y0 * Width + x1;
@@ -147,12 +138,18 @@ public sealed unsafe class FWCA : CustomImageFormat {
                     float uAvg = uSum / count;
                     float vAvg = vSum / count;
 
-                    // Store as 0..255 bytes by adding 128 offset (center at 128)
+                    
                     int uByte = (int)(uAvg + 128.0f + 0.5f);
                     int vByte = (int)(vAvg + 128.0f + 0.5f);
 
-                    if (uByte < 0) uByte = 0; else if (uByte > 255) uByte = 255;
-                    if (vByte < 0) vByte = 0; else if (vByte > 255) vByte = 255;
+                    if (uByte < 0)
+                        uByte = 0;
+                    else if (uByte > 255)
+                        uByte = 255;
+                    if (vByte < 0)
+                        vByte = 0;
+                    else if (vByte > 255)
+                        vByte = 255;
 
                     U[uvOffset + uvX] = (byte)uByte;
                     V[uvOffset + uvX] = (byte)vByte;
@@ -165,8 +162,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
         }
     }
 
-    // Save format: magic(4), width(int), height(int), downsampling(byte)
-    // then for each plane: originalLen(int), compressedLen(int), treeLen(int), treeBytes, compressedBytes
     /// <inheritdoc/>
     public override void Save(string filename) {
         using var fs = new FileStream(filename, FileMode.Create, FileAccess.Write, FileShare.None);
@@ -255,7 +250,6 @@ public sealed unsafe class FWCA : CustomImageFormat {
         V = vTask.Result;
     }
 
-    // ToBitmap: reconstruct using 4:2:0 U/V (U/V have uvWidth * uvHeight length)
     /// <inheritdoc/>
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public override Bitmap ToBitmap() {

@@ -216,7 +216,6 @@ public class StatusManager {
             File.WriteAllText(filePath, json);
         }
         catch (Exception ex) {
-            // Handle logging errors silently or show a brief message
             System.Diagnostics.Debug.WriteLine($"Failed to save logs: {ex.Message}");
         }
     }
