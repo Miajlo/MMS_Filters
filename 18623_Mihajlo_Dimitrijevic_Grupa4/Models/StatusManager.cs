@@ -59,7 +59,7 @@ public class StatusManager {
 
             // Optionally show as dialog
             logForm.StartPosition = FormStartPosition.CenterParent;
-            logForm.ShowDialog(_form); // or .Show() if you want it non-modal
+            logForm.ShowDialog(_form); 
         };
 
         _statusStrip.Items.Add(_labelPrefix);

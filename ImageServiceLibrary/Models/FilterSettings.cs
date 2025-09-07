@@ -162,11 +162,11 @@ public readonly record struct FilterSettings {
     /// <list type="bullet">
     ///   <item>
     ///     <description>If all settings are valid: <see cref="SettingsCheckResult.IsValid"/> is <see langword="true"/> 
-    ///     and <see cref="SettingsCheckResult.Errors"/> is an empty array.</description>
+    ///     and <see cref="SettingsCheckResult.InvalidSettings"/> is an empty array.</description>
     ///   </item>
     ///   <item>
     ///     <description>If any settings are invalid: <see cref="SettingsCheckResult.IsValid"/> is <see langword="false"/> 
-    ///     and <see cref="SettingsCheckResult.Errors"/> contains one or more error messages describing the invalid settings.</description>
+    ///     and <see cref="SettingsCheckResult.InvalidSettings"/> contains one or more error messages describing the invalid settings.</description>
     ///   </item>
     /// </list>
     /// </returns>

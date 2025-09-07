@@ -11,9 +11,9 @@ public static class NativeCopy {
     private static extern void CopyMemory(IntPtr dest, IntPtr src, UIntPtr count);
 
 
-    // <summary>
+    /// <summary>
     /// Creates a fast, managed clone of a <see cref="Bitmap"/> by copying pixel data row by row.
-    /// This method avoids per-pixel operations and uses <see cref="Marshal.Copy"/> for efficiency.
+    /// This method avoids per-pixel operations and uses <see cref="Marshal.Copy(byte[], int, IntPtr, int)"/> for efficiency.    
     /// </summary>
     /// <param name="src">The source <see cref="Bitmap"/> to clone.</param>
     /// <returns>A new <see cref="Bitmap"/> instance with identical pixel data and dimensions.</returns>

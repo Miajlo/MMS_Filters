@@ -20,12 +20,26 @@ public abstract class NonLinearOperation : IOperation {
     /// </summary>
     public FilterSettings Settings { get; init; }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="NonLinearOperation"/> class,
+    /// storing a cloned copy of the previous image state and the associated filter settings.
+    /// </summary>
+    /// <param name="previousState">
+    /// The bitmap representing the previous state of the image. It will be cloned internally
+    /// to avoid modifying the original instance.
+    /// </param>
+    /// <param name="filterSettings">
+    /// The settings that define how this non-linear filter operation should be applied.
+    /// </param>
     protected NonLinearOperation(Bitmap previousState, FilterSettings filterSettings) {
         this.previousState = new(previousState); // clone once here
         this.Settings = filterSettings;
     }
 
-
+    /// <summary>
+    /// Gets the type of the filter. 
+    /// Derived classes must override this property to specify their specific <see cref="FilterType"/>.
+    /// </summary>
     public abstract FilterType Type { get; }
 
     /// <summary>

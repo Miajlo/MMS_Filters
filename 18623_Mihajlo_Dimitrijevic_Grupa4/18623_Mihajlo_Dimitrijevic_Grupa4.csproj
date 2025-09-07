@@ -14,8 +14,7 @@
 	  <RuntimeIdentifier>win-x64</RuntimeIdentifier>
 	  <GenerateDocumentationFile>True</GenerateDocumentationFile>
   </PropertyGroup>
-
-  <ItemGroup>
+	<ItemGroup>
     <ProjectReference Include="..\ImageServiceLibrary\ImageServiceLibrary.csproj" />
   </ItemGroup>
 

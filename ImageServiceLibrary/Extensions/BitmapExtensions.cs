@@ -1,6 +1,16 @@
 ﻿using System.Drawing.Imaging;
 using System.Drawing;
-namespace ImageServiceLibrary.Extensions; 
+namespace ImageServiceLibrary.Extensions;
+
+/// <summary>
+/// Provides extension methods for the <see cref="Bitmap"/> class to assist with
+/// image processing operations, such as ensuring a supported pixel format.
+/// </summary>
+/// <remarks>
+/// This class contains methods that simplify working with <see cref="Bitmap"/> objects,
+/// including format validation and conversion to pixel formats compatible with
+/// common image processing algorithms.
+/// </remarks>
 public static class BitmapExtensions {
     /// <summary>
     /// Ensures the bitmap is in a supported pixel format for image processing operations.

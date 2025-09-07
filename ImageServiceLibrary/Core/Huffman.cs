@@ -5,11 +5,25 @@ using System.Runtime.InteropServices;
 
 namespace ImageServiceLibrary.Core;
 
+/// <summary>
+/// Provides functionality for compressing and decompressing data using canonical Huffman coding.
+/// </summary>
 public static unsafe class Huffman {
-
+    /// <summary>
+    /// Maximum allowed length of Huffman codes.
+    /// </summary>
     public static int MaxCodeLength = 39;
 
-    // Compress with canonical Huffman codes
+    /// <summary>
+    /// Compresses the input data using canonical Huffman codes.
+    /// </summary>
+    /// <param name="input">The input byte array to compress.</param>
+    /// <returns>
+    /// A tuple containing three elements:
+    /// 1. <c>CompressedData</c>: The compressed byte array.
+    /// 2. <c>TreeData</c>: The serialized canonical Huffman tree used for decompression.
+    /// 3. <c>OriginalLength</c>: The length of the original input array.
+    /// </returns>
     public static (byte[] CompressedData, byte[] TreeData, int OriginalLength) Compress(byte[] input) {
         if (input == null || input.Length == 0)
             return (Array.Empty<byte>(), Array.Empty<byte>(), 0);
@@ -133,7 +147,7 @@ public static unsafe class Huffman {
         }
     }
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    public static void BuildCodesIterative(List<HuffmanNode> nodes, int rootIdx, ref Span<Code> codes) {
+    private static void BuildCodesIterative(List<HuffmanNode> nodes, int rootIdx, ref Span<Code> codes) {
         var stack = new Stack<StackItem>(32);
         stack.Push(new StackItem(rootIdx, 0, 0));
         var span = CollectionsMarshal.AsSpan(nodes);
@@ -195,7 +209,7 @@ public static unsafe class Huffman {
         return (nodes, rootIdx);
     }
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    public static List<byte> SerializeTree(List<HuffmanNode> nodes, int rootIdx) {
+    private static List<byte> SerializeTree(List<HuffmanNode> nodes, int rootIdx) {
         var outBytes = new List<byte>(nodes.Count * 2);
         var st = new Stack<int>();
         st.Push(rootIdx);
@@ -219,7 +233,7 @@ public static unsafe class Huffman {
         return outBytes;
     }
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    public static List<HuffmanNode> DeserializeToPool(byte[] treeData, out int rootIdx) {
+    private static List<HuffmanNode> DeserializeToPool(byte[] treeData, out int rootIdx) {
         if (treeData == null) 
             throw new ArgumentNullException(nameof(treeData));
         var nodes = new List<HuffmanNode>(treeData.Length);
@@ -269,6 +283,28 @@ public static unsafe class Huffman {
     }
 
     // Fast lookup-based decompression
+    /// <summary>
+    /// Decompresses data that was compressed using canonical Huffman coding.
+    /// </summary>
+    /// <param name="compressed">
+    /// The compressed byte array. Can be <c>null</c>, in which case it is treated as empty.
+    /// </param>
+    /// <param name="treeData">
+    /// The serialized canonical Huffman tree used during compression. Must not be <c>null</c>.
+    /// </param>
+    /// <param name="originalLength">
+    /// The length of the original uncompressed data.
+    /// </param>
+    /// <returns>
+    /// A byte array containing the decompressed data. The length of the returned array
+    /// is equal to <paramref name="originalLength"/>.
+    /// </returns>
+    /// <remarks>
+    /// This method uses a fast lookup-based Huffman decompression algorithm. It reconstructs
+    /// the Huffman tree from <paramref name="treeData"/> and decodes the <paramref name="compressed"/>
+    /// byte array accordingly. For performance, it leverages a bit buffer and precomputed
+    /// lookup table for the first 12 bits of the Huffman codes.
+    /// </remarks>
     public static byte[] Decompress(byte[] compressed, byte[] treeData, int originalLength) {
         if (originalLength == 0) 
             return Array.Empty<byte>();

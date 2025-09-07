@@ -1,7 +1,7 @@
 ﻿namespace ImageServiceLibrary.Extensions;
 /// <summary>
 /// Represents errors that occur when an operation encounters an invalid pixel size
-/// for the <see cref="Pixelate"/> operation
+/// for the <see cref="Operations.Pixelate"/> operation
 /// </summary>
 public class PixelSizeException : Exception {
     /// <summary>
