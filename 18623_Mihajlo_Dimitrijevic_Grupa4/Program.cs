@@ -1,3 +1,5 @@
+using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4; 
 internal static class Program {
     /// <summary>
@@ -8,6 +10,10 @@ internal static class Program {
         // To customize application configuration such as set high DPI settings or default font,
         // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
+
+        AppConstants.EnsureFoldersExist();
+        ShortcutSettings.Load();
+
         Application.Run(new MainForm());
     }
 }

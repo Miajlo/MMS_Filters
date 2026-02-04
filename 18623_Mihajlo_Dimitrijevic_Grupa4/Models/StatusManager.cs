@@ -190,10 +190,7 @@ public class StatusManager {
     /// </summary>
     public void SaveLogsToJson() {
         try {
-            var logsDirectory = 
-            Path.Combine(Environment.GetFolderPath(
-                         Environment.SpecialFolder.ApplicationData),
-                         "18623_Mihajlo_Dimitrijevic_Grupa4");
+            var logsDirectory = AppConstants.LogsFolderPath;
 
             // Check if directory exists, create if it doesn't
             if (!Directory.Exists(logsDirectory))

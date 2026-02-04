@@ -1,5 +1,5 @@
 ﻿namespace _18623_Mihajlo_Dimitrijevic_Grupa4 {
-    partial class SettingsForm {
+    partial class FilterSettingsForm {
         /// <summary>
         /// Required designer variable.
         /// </summary>

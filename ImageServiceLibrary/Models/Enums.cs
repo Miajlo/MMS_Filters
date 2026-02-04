@@ -109,7 +109,7 @@ public enum AppOperation : ushort {
 
     // Settings
     /// <summary>Update application settings.</summary>
-    UPDATE_SETTINGS,
+    UPDATE_FILTER_SETTINGS,
 
     // Application lifecycle
     /// <summary>Application startup operation.</summary>

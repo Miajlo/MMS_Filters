@@ -6,7 +6,7 @@ namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 /// <summary>
 /// Form for adjusting filter settings, including pixelation and kernel parameters.
 /// </summary>
-public partial class SettingsForm : Form {
+public partial class FilterSettingsForm : Form {
 
     /// <summary>
     /// Gets the current filter settings being edited.
@@ -20,10 +20,10 @@ public partial class SettingsForm : Form {
     public IReadOnlyList<OperationLog> GetLogs => _statusManager.LogHistory;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SettingsForm"/> class.
+    /// Initializes a new instance of the <see cref="FilterSettingsForm"/> class.
     /// </summary>
     /// <param name="previousUsedSettings">The filter settings to initialize the form with.</param>
-    public SettingsForm(FilterSettings previousUsedSettings) {
+    public FilterSettingsForm(FilterSettings previousUsedSettings) {
         InitializeComponent();
         cbxPixelSizeMode.DataSource = Enum.GetValues(typeof(PixelSizeMode));
         cbxKernelShape.DataSource = Enum.GetValues(typeof(KernelShape));
@@ -137,7 +137,7 @@ public partial class SettingsForm : Form {
             DialogResult = DialogResult.OK;
             return;
         }
-        OperationLog log = new OperationLog(AppOperation.UPDATE_SETTINGS,
+        OperationLog log = new OperationLog(AppOperation.UPDATE_FILTER_SETTINGS,
                                             Result.ERROR,
                                             TimeSpan.Zero,
                                             string.Join(" ", settingsCheckResult.InvalidSettings)

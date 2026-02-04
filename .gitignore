@@ -365,3 +365,9 @@ FodyWeavers.xsd
 /packages
 
 .idea
+
+# DocFX documentation output
+_site/
+api/
+obj/
+_site_pdf/
