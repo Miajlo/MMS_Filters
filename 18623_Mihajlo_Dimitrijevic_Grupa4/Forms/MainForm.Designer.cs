@@ -34,6 +34,7 @@
             btnOpenFile = new Button();
             btnContrast = new Button();
             btnOptions = new Button();
+            btnSettings = new Button();
             ((System.ComponentModel.ISupportInitialize)pbxWorkArea).BeginInit();
             SuspendLayout();
             // 
@@ -43,7 +44,7 @@
             pbxWorkArea.BorderStyle = BorderStyle.FixedSingle;
             pbxWorkArea.Location = new Point(12, 66);
             pbxWorkArea.Name = "pbxWorkArea";
-            pbxWorkArea.Size = new Size(709, 326);
+            pbxWorkArea.Size = new Size(859, 326);
             pbxWorkArea.SizeMode = PictureBoxSizeMode.Zoom;
             pbxWorkArea.TabIndex = 0;
             pbxWorkArea.TabStop = false;
@@ -149,17 +150,28 @@
             // 
             btnOptions.Location = new Point(591, 10);
             btnOptions.Name = "btnOptions";
-            btnOptions.Size = new Size(94, 29);
+            btnOptions.Size = new Size(122, 29);
             btnOptions.TabIndex = 10;
-            btnOptions.Text = "Options....";
+            btnOptions.Text = "Filter Options....";
             btnOptions.UseVisualStyleBackColor = true;
             btnOptions.Click += btnOptions_Click;
+            // 
+            // btnSettings
+            // 
+            btnSettings.Location = new Point(719, 10);
+            btnSettings.Name = "btnSettings";
+            btnSettings.Size = new Size(122, 29);
+            btnSettings.TabIndex = 11;
+            btnSettings.Text = "Settings";
+            btnSettings.UseVisualStyleBackColor = true;
+            btnSettings.Click += btnSettings_Click;
             // 
             // MainForm
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(733, 438);
+            ClientSize = new Size(883, 438);
+            Controls.Add(btnSettings);
             Controls.Add(btnOptions);
             Controls.Add(btnContrast);
             Controls.Add(btnOpenFile);
@@ -190,5 +202,6 @@
         private Button btnOpenFile;
         private Button btnContrast;
         private Button btnOptions;
+        private Button btnSettings;
     }
 }

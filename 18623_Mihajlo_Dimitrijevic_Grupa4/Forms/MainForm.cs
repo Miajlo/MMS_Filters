@@ -4,6 +4,7 @@ using ImageServiceLibrary.Core;
 using ImageServiceLibrary.Utils;
 using ImageServiceLibrary.Extensions;
 using System.Diagnostics;
+using _18623_Mihajlo_Dimitrijevic_Grupa4.Forms;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 
@@ -30,10 +31,10 @@ public partial class MainForm : Form {
         _stateManager.StateChanged += UndoRedoManager_StateChanged;
         KeyPreview = true; // Important to capture key events at the form level
         _statusManager = new StatusManager(this);
-        
+
         _toolTip = new ToolTip();
 
-        InitToolTips();  
+        InitToolTips();
     }
 
     private void InitToolTips() {
@@ -129,7 +130,7 @@ public partial class MainForm : Form {
         if (sfd.ShowDialog() != DialogResult.OK) {
             _statusManager.Enqueue(new OperationLog(
                 AppOperation.SAVE_FILE_AS,
-                Result.WARNING,        
+                Result.WARNING,
                 TimeSpan.Zero,
                 "User cancelled save"
             ));
@@ -211,7 +212,7 @@ public partial class MainForm : Form {
             btnUndo.Enabled = false;
             btnRedo.Enabled = false;
 
-            pbxWorkArea.Invalidate(); 
+            pbxWorkArea.Invalidate();
 
             return OperationResult.Success($"Removed: {removedPath}");
         });
@@ -233,8 +234,7 @@ public partial class MainForm : Form {
             if (dialogResult == DialogResult.Yes) {
                 SaveCurrentImageAs();
                 return OperationResult.Success($"{operation} Changes saved to: {currentFilePath}");
-            }
-            else {
+            } else {
                 return OperationResult.Warning($"{operation} Unsaved changes discarded - File: {currentFilePath}");
             }
         });
@@ -242,9 +242,9 @@ public partial class MainForm : Form {
 
     private void ExecuteFilter(AppOperation type) {
         ExecuteOperation(type, () => {
-            if (!_stateManager.ImageLoaded) 
+            if (!_stateManager.ImageLoaded)
                 return OperationResult.Warning("No image loaded, nothing to apply.");
-            
+
 
 
             _stateManager.ExecuteOperation(type.ToFilter());
@@ -352,13 +352,13 @@ public partial class MainForm : Form {
     #region STATE_HANDLERS
 
     private void Main_FormClosing(object? sender, FormClosingEventArgs e) {
-    if (sender is null)
-        return;
+        if (sender is null)
+            return;
 
-    if (e.CloseReason == CloseReason.UserClosing)
-        CheckUnsavedChanges(AppOperation.SHUTDOWN);
+        if (e.CloseReason == CloseReason.UserClosing)
+            CheckUnsavedChanges(AppOperation.SHUTDOWN);
 
-    _statusManager.SaveLogsToJson();
+        _statusManager.SaveLogsToJson();
     }
 
     private void UndoRedoManager_StateChanged(object? sender, EventArgs e) {
@@ -409,5 +409,11 @@ public partial class MainForm : Form {
         ));
 
         return string.Join("|", filters);
+    }
+
+    private void btnSettings_Click(object sender, EventArgs e) {
+        var settings = new AppSettingsForm();
+
+        var res = settings.ShowDialog();
     }
 }

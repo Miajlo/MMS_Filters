@@ -30,7 +30,7 @@
             // 
             grbShortcuts.Location = new Point(10, 36);
             grbShortcuts.Name = "grbShortcuts";
-            grbShortcuts.Size = new Size(679, 277);
+            grbShortcuts.Size = new Size(516, 480);
             grbShortcuts.TabIndex = 0;
             grbShortcuts.TabStop = false;
             grbShortcuts.Text = "Shortcuts";
@@ -39,7 +39,7 @@
             // 
             AutoScaleDimensions = new SizeF(8F, 20F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(800, 450);
+            ClientSize = new Size(562, 652);
             Controls.Add(grbShortcuts);
             Name = "AppSettingsForm";
             Text = "AppSettingsForm";
