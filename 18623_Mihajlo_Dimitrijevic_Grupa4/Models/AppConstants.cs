@@ -5,12 +5,12 @@ public static class AppConstants {
     public static class Paths {
         public const string LogsFolderName = "Logs";
         public const string SettingsFolderName = "Settings";
-        public const string ShortcutsFileName = "ShortcutSettings.json";
+        public const string AppSettingsFileName = "ApplicationSettings.json";
 
         public static readonly string AppDataFolder;
         public static readonly string LogsFolderPath;
         public static readonly string SettingsFolderPath;
-        public static readonly string ShortcutsFilePath;
+        public static readonly string AppSettingsFilePath;
 
         static Paths() {
             AppDataFolder = Path.Combine(
@@ -20,7 +20,7 @@ public static class AppConstants {
 
             LogsFolderPath = Path.Combine(AppDataFolder, LogsFolderName);
             SettingsFolderPath = Path.Combine(AppDataFolder, SettingsFolderName);
-            ShortcutsFilePath = Path.Combine(SettingsFolderPath, ShortcutsFileName);
+            AppSettingsFilePath = Path.Combine(SettingsFolderPath, AppSettingsFileName);
         }
 
         public static void EnsureFoldersExist() {

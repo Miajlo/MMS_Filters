@@ -12,7 +12,7 @@ internal static class Program {
         ApplicationConfiguration.Initialize();
 
         AppConstants.Paths.EnsureFoldersExist();
-        ShortcutSettings.LoadFromJSON();
+        AppSettings.Instance.LoadFromJSON();
 
         Application.Run(new MainForm());
     }

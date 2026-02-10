@@ -5,6 +5,7 @@ using ImageServiceLibrary.Utils;
 using ImageServiceLibrary.Extensions;
 using System.Diagnostics;
 using _18623_Mihajlo_Dimitrijevic_Grupa4.Forms;
+using Microsoft.VisualBasic;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4;
 
@@ -304,7 +305,7 @@ public partial class MainForm : Form {
     /// </returns>
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData) {
         // Handle Ctrl+Shift+S
-        if (ShortcutSettings.TryGetOperation(keyData, out AppOperation operation)) {
+        if (AppSettings.Instance.Shortcuts.TryGetOperation(keyData, out AppOperation operation)) {
             ExecuteOperation(operation);
             return true;
         }

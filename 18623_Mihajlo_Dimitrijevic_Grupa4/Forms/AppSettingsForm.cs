@@ -50,12 +50,12 @@ public partial class AppSettingsForm : Form {
             );
 
             if (result == DialogResult.Yes) {
-                ShortcutSettings.ResetToDefaults();
+                AppSettings.Instance.Shortcuts.ResetToDefaults();
                 AddShortcutSettings(); // Refresh the shortcuts UI
             }
         };
 
-        foreach (var shortcut in ShortcutSettings.ToList()) {
+        foreach (var shortcut in AppSettings.Instance.Shortcuts.ToList()) {
             var currentShortcut = shortcut;
 
             var label = new Label {
@@ -135,7 +135,7 @@ public partial class AppSettingsForm : Form {
         bool newShift = args.Shift;
 
         // Check for conflicts with other shortcuts
-        var conflictingShortcut = ShortcutSettings.TryGetOperation(newKeys, out var conflictOperation);
+        var conflictingShortcut = AppSettings.Instance.Shortcuts.TryGetOperation(newKeys, out var conflictOperation);
 
 
         if (keyTextBox.Tag is not AppOperation)
@@ -143,7 +143,7 @@ public partial class AppSettingsForm : Form {
 
         var currOperation = (AppOperation)keyTextBox.Tag;
 
-        if (!ShortcutSettings.TryFindApplicationShortcut(currOperation, out var currShortcut))
+        if (!AppSettings.Instance.Shortcuts.TryFindApplicationShortcut(currOperation, out var currShortcut))
             return;
 
         if (conflictingShortcut) {
@@ -163,7 +163,7 @@ public partial class AppSettingsForm : Form {
             keyTextBox.BackColor = SystemColors.Window;
             keyTextBox.Text = $"{(currShortcut!.Ctrl ? "Ctrl+" : "")}{(currShortcut!.Shift ? "Shift+" : "")}{currShortcut!.Key}";
         } else {
-            if (!ShortcutSettings.TrySetShortcut(currShortcut!, newKeys))
+            if (!AppSettings.Instance.Shortcuts.TrySetShortcut(currShortcut!, newKeys))
                 return;
 
             keyTextBox.BackColor = Color.LightGreen;
@@ -214,7 +214,7 @@ public partial class AppSettingsForm : Form {
 
         if (this.DialogResult == DialogResult.OK) {
             // Save all settings
-            ShortcutSettings.SaveToJSON();
+            AppSettings.Instance.SaveToJSON();
             // Save other settings here...
         } else if (this.DialogResult == DialogResult.Cancel) {
             var result = MessageBox.Show(
@@ -227,7 +227,7 @@ public partial class AppSettingsForm : Form {
             if (result == DialogResult.No)
                 e.Cancel = true;            
             else 
-                ShortcutSettings.LoadFromJSON();
+                AppSettings.Instance.LoadFromJSON();
             
         }
     }

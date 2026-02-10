@@ -3,10 +3,19 @@ using System.Text.Json;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 
-public static class ShortcutSettings {
+public class ShortcutSettings {
 
-    private static Dictionary<Keys, AppOperation> _shortcuts;
+    private Dictionary<Keys, AppOperation> _shortcuts;
 
+
+    public ShortcutSettings() {
+        this._shortcuts = [];
+    }
+    public ShortcutSettings(Dictionary<Keys, AppOperation> shortcuts) {
+        this._shortcuts = shortcuts;
+    }
+
+    public static ShortcutSettings Default => new ShortcutSettings(GetDefaults());
 
     private static Dictionary<Keys, AppOperation> GetDefaults() {
         return new Dictionary<Keys, AppOperation>
@@ -24,12 +33,12 @@ public static class ShortcutSettings {
         };
     }
 
-    public static List<ApplicationShortcut> ToList() {
+    public List<ApplicationShortcut> ToList() {
 
-        return _shortcuts.Select(ParseShortcut).ToList();
+        return this._shortcuts.Select(ParseShortcut).ToList();
     }
 
-    public static ApplicationShortcut ParseShortcut(KeyValuePair<Keys, AppOperation> kvp) {        
+    public ApplicationShortcut ParseShortcut(KeyValuePair<Keys, AppOperation> kvp) {        
         var keys = kvp.Key;
         var ctrl = (keys & Keys.Control) == Keys.Control;
         var shift = (keys & Keys.Shift) == Keys.Shift;
@@ -41,7 +50,7 @@ public static class ShortcutSettings {
         return new ApplicationShortcut(keyChar, ctrl, shift, kvp.Value);
     }
 
-    public static Keys ComposeKeys(ApplicationShortcut shortcut) {
+    public Keys ComposeKeys(ApplicationShortcut shortcut) {
         Keys keys = (Keys)shortcut.Key;
 
         if (shortcut.Ctrl) {
@@ -55,57 +64,54 @@ public static class ShortcutSettings {
         return keys;
     }
 
-    public static void LoadFromJSON() {
-        try {
-            if (File.Exists(AppConstants.Paths.ShortcutsFilePath)) {
-                var json = File.ReadAllText(AppConstants.Paths.ShortcutsFilePath);
-                var test =JsonSerializer.Deserialize<Dictionary<Keys, AppOperation>>(json);
+    //public  void LoadFromJSON() {
+    //    try {
+    //        if (File.Exists(AppConstants.Paths.ShortcutsFilePath)) {
+    //            var json = File.ReadAllText(AppConstants.Paths.ShortcutsFilePath);
+    //            var test =JsonSerializer.Deserialize<Dictionary<Keys, AppOperation>>(json);
 
-                if (test is null) {
-                    GetDefaults();
-                    return;
-                }
-                _shortcuts = test;
-            } 
-            else {
-                _shortcuts = GetDefaults();
-                SaveToJSON();
-            }
-        }
-        catch (Exception ex) {
-            Console.WriteLine($"Error loading shortcuts: {ex.Message}");
-            _shortcuts = GetDefaults();
-        }
-    }
+    //            if (test is null) {
+    //                GetDefaults();
+    //                return;
+    //            }
+    //            _shortcuts = test;
+    //        } 
+    //        else {
+    //            _shortcuts = GetDefaults();
+    //            SaveToJSON();
+    //        }
+    //    }
+    //    catch (Exception ex) {
+    //        Console.WriteLine($"Error loading shortcuts: {ex.Message}");
+    //        _shortcuts = GetDefaults();
+    //    }
+    //}
 
-    public static void SaveToJSON() {
-        try {
-            if(!Directory.Exists(AppConstants.Paths.SettingsFolderPath))
-                Directory.CreateDirectory(AppConstants.Paths.SettingsFolderPath);
+    //public static void SaveToJSON() {
+    //    try {
+    //        if(!Directory.Exists(AppConstants.Paths.SettingsFolderPath))
+    //            Directory.CreateDirectory(AppConstants.Paths.SettingsFolderPath);
 
-            var json = JsonSerializer.Serialize(_shortcuts, new JsonSerializerOptions {
-                WriteIndented = true
-            });
-            File.WriteAllText(AppConstants.Paths.ShortcutsFilePath, json);
-        }
-        catch (Exception ex) {
-            Console.WriteLine($"Error saving shortcuts: {ex.Message}");
-        }
-    }
+    //        var json = JsonSerializer.Serialize(_shortcuts, new JsonSerializerOptions {
+    //            WriteIndented = true
+    //        });
+    //        File.WriteAllText(AppConstants.Paths.ShortcutsFilePath, json);
+    //    }
+    //    catch (Exception ex) {
+    //        Console.WriteLine($"Error saving shortcuts: {ex.Message}");
+    //    }
+    //}
 
-    public static void ResetToDefaults() {
+    public void ResetToDefaults() {
         _shortcuts = GetDefaults();
-        SaveToJSON();
+        //SaveToJSON();
     }
 
-    public static bool TryGetOperation(Keys keyData, out AppOperation operation) {
-        if (_shortcuts == null)
-            LoadFromJSON();
-
+    public bool TryGetOperation(Keys keyData, out AppOperation operation) {                  
         return _shortcuts!.TryGetValue(keyData, out operation);
     }
 
-    public static bool TryFindShortcutKeys(AppOperation operation, out Keys? key) {
+    public bool TryFindShortcutKeys(AppOperation operation, out Keys? key) {
         Keys kVal = _shortcuts.Where(kvp => kvp.Value == operation)
                          .Select(kvp => kvp.Key)
                          .FirstOrDefault();
@@ -120,7 +126,7 @@ public static class ShortcutSettings {
         return true;
     }
 
-    public static bool TryFindApplicationShortcut(AppOperation operation, out ApplicationShortcut? key) {
+    public bool TryFindApplicationShortcut(AppOperation operation, out ApplicationShortcut? key) {
         ApplicationShortcut? kVal = _shortcuts.Where(kvp => kvp.Value == operation)
                                               .Select(ParseShortcut)
                                               .FirstOrDefault();
@@ -135,7 +141,7 @@ public static class ShortcutSettings {
         return true;
     }
 
-    public static bool TrySetShortcut(ApplicationShortcut oldShortcut, Keys newShortcut) {
+    public bool TrySetShortcut(ApplicationShortcut oldShortcut, Keys newShortcut) {
         var key = ComposeKeys(oldShortcut);
 
         if (!_shortcuts.TryGetValue(key, out var operation))
