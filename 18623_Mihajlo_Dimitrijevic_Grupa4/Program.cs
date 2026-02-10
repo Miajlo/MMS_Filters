@@ -11,7 +11,7 @@ internal static class Program {
         // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
 
-        AppConstants.EnsureFoldersExist();
+        AppConstants.Paths.EnsureFoldersExist();
         ShortcutSettings.LoadFromJSON();
 
         Application.Run(new MainForm());

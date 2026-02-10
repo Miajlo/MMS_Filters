@@ -57,8 +57,8 @@ public static class ShortcutSettings {
 
     public static void LoadFromJSON() {
         try {
-            if (File.Exists(AppConstants.ShortcutsFilePath)) {
-                var json = File.ReadAllText(AppConstants.ShortcutsFilePath);
+            if (File.Exists(AppConstants.Paths.ShortcutsFilePath)) {
+                var json = File.ReadAllText(AppConstants.Paths.ShortcutsFilePath);
                 var test =JsonSerializer.Deserialize<Dictionary<Keys, AppOperation>>(json);
 
                 if (test is null) {
@@ -80,13 +80,13 @@ public static class ShortcutSettings {
 
     public static void SaveToJSON() {
         try {
-            if(!Directory.Exists(AppConstants.SettingsFolderPath))
-                Directory.CreateDirectory(AppConstants.SettingsFolderPath);
+            if(!Directory.Exists(AppConstants.Paths.SettingsFolderPath))
+                Directory.CreateDirectory(AppConstants.Paths.SettingsFolderPath);
 
             var json = JsonSerializer.Serialize(_shortcuts, new JsonSerializerOptions {
                 WriteIndented = true
             });
-            File.WriteAllText(AppConstants.ShortcutsFilePath, json);
+            File.WriteAllText(AppConstants.Paths.ShortcutsFilePath, json);
         }
         catch (Exception ex) {
             Console.WriteLine($"Error saving shortcuts: {ex.Message}");

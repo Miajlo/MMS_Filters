@@ -190,7 +190,7 @@ public class StatusManager {
     /// </summary>
     public void SaveLogsToJson() {
         try {
-            var logsDirectory = AppConstants.LogsFolderPath;
+            var logsDirectory = AppConstants.Paths.LogsFolderPath;
 
             // Check if directory exists, create if it doesn't
             if (!Directory.Exists(logsDirectory))
