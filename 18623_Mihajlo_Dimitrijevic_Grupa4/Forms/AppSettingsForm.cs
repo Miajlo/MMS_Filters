@@ -213,10 +213,10 @@ public partial class AppSettingsForm : Form {
         base.OnFormClosing(e);
 
         if (this.DialogResult == DialogResult.OK) {
-            // Save all settings
+            // User clicked OK - save changes
             AppSettings.Instance.SaveToJSON();
-            // Save other settings here...
         } else if (this.DialogResult == DialogResult.Cancel) {
+            // User clicked Cancel - ask if they want to discard
             var result = MessageBox.Show(
                 "Discard all changes?",
                 "Discard Changes",
@@ -225,8 +225,11 @@ public partial class AppSettingsForm : Form {
             );
 
             if (result == DialogResult.No)
-                e.Cancel = true;            
+                // User said NO to discarding - CANCEL the close, stay in form
+                e.Cancel = true;
+             
             else 
+                // User said YES to discarding - reload old settings
                 AppSettings.Instance.LoadFromJSON();
             
         }

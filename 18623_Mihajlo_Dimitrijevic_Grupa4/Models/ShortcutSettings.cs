@@ -1,10 +1,11 @@
 ﻿using ImageServiceLibrary.Models;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 
 public class ShortcutSettings {
-
+    [JsonInclude]
     private Dictionary<Keys, AppOperation> _shortcuts;
 
 
