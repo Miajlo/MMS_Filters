@@ -20,10 +20,6 @@ public class StatusManager {
     private readonly List<OperationLog> _history = new();
     private readonly int _defaultDurationMs;
     private volatile bool _processing;
-    /// <summary>
-    /// Indicates whether operation logs should be saved when added.
-    /// </summary>
-    public bool SaveLogs { get; set; }
 
     /// <summary>
     /// Returns a read-only list of <see cref="OperationLog"/> entries.
@@ -189,6 +185,10 @@ public class StatusManager {
     /// <code>%APPDATA%\18623_Mihajlo_Dimitrijevic_Grupa4\operation_logs_yyyyMMdd_HHmmss.json</code>
     /// </summary>
     public void SaveLogsToJson() {
+        if (!AppSettings.Instance.Logs.DoLogging)
+            return;
+
+
         try {
             var logsDirectory = AppConstants.Paths.LogsFolderPath;
 

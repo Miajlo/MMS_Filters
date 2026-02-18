@@ -3,6 +3,14 @@ using ImageServiceLibrary.Models;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Forms; 
 public partial class AppSettingsForm : Form {
+    private GroupBox _grbLoggingSettings;
+    private CheckBox _cbxEnableLogging;
+    private CheckBox _cbxDeleteOldLogs;
+    private NumericUpDown _nudDays;
+    private NumericUpDown _nudHours;
+    private Button _btnCleanLogs;
+    private Button _btnResetSettings;
+    private FlowLayoutPanel _pnlPeriod;
     public AppSettingsForm() {
         InitializeComponent();
 
@@ -12,17 +20,19 @@ public partial class AppSettingsForm : Form {
         this.MaximizeBox = false;
         this.MinimizeBox = false;
 
+        SetupLoggingSettingsGroupBox();
         AddShortcutSettings();
+        this.AutoScroll = true;
         AddControlButtons();
     }
 
     private void AddShortcutSettings() {
         grbShortcuts.Controls.Clear();
         grbShortcuts.AutoSize = true;
-        grbShortcuts.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        grbShortcuts.AutoSizeMode = AutoSizeMode.GrowOnly;
 
         var mainPanel = new TableLayoutPanel {
-            Dock = DockStyle.Fill,
+            Dock = DockStyle.Top,
             AutoSize = true,
             ColumnCount = 3,
             Padding = new Padding(10),
@@ -113,7 +123,7 @@ public partial class AppSettingsForm : Form {
             Padding = new Padding(0)
         };
         resetPanel.Controls.Add(resetShortcutsButton);
-        grbShortcuts.Controls.Add(resetPanel);
+        grbShortcuts.Controls.Add(resetPanel);        
     }
 
 
@@ -215,7 +225,8 @@ public partial class AppSettingsForm : Form {
         if (this.DialogResult == DialogResult.OK) {
             // User clicked OK - save changes
             AppSettings.Instance.SaveToJSON();
-        } else if (this.DialogResult == DialogResult.Cancel) {
+        } 
+        else if (this.DialogResult == DialogResult.Cancel) {
             // User clicked Cancel - ask if they want to discard
             var result = MessageBox.Show(
                 "Discard all changes?",
@@ -232,6 +243,126 @@ public partial class AppSettingsForm : Form {
                 // User said YES to discarding - reload old settings
                 AppSettings.Instance.LoadFromJSON();
             
+        }
+    }
+
+
+    private void SetupLoggingSettingsGroupBox() {
+        bool logingEnabled = AppSettings.Instance.Logs.DoLogging;
+        _grbLoggingSettings = new GroupBox();
+        _grbLoggingSettings.Text = "Logging Settings";
+        _grbLoggingSettings.Location = new Point(grbShortcuts.Left, grbShortcuts.Bottom + 10);
+        _grbLoggingSettings.Size = new Size(grbShortcuts.Width, 200);
+
+        // --- Enable Logging Checkbox ---
+        _cbxEnableLogging = new CheckBox();
+        _cbxEnableLogging.Name = "chkEnableLogging";
+        _cbxEnableLogging.Text = "Enable logging";
+        _cbxEnableLogging.Location = new Point(10, 25);
+        _cbxEnableLogging.AutoSize = true;
+        _cbxEnableLogging.Checked = logingEnabled;
+        _cbxEnableLogging.CheckedChanged += ChangeDoLogging;
+
+        // --- Delete Old Logs on Save Checkbox ---
+        _cbxDeleteOldLogs = new CheckBox();
+        _cbxDeleteOldLogs.Name = "chkDeleteOldLogs";
+        _cbxDeleteOldLogs.Text = "Delete old logs on save";
+        _cbxDeleteOldLogs.Location = new Point(25, 55);
+        _cbxDeleteOldLogs.AutoSize = true;
+        _cbxDeleteOldLogs.Enabled = logingEnabled;
+        _cbxDeleteOldLogs.Checked = AppSettings.Instance.Logs.DoCleanup;
+
+        _pnlPeriod = new FlowLayoutPanel();
+        _pnlPeriod.Location = new Point(40, 80);
+        _pnlPeriod.AutoSize = false;
+        _pnlPeriod.Size = new Size(_grbLoggingSettings.Width - 50, 30);
+        _pnlPeriod.FlowDirection = FlowDirection.LeftToRight;
+        _pnlPeriod.WrapContents = false;
+        _pnlPeriod.Enabled = logingEnabled;
+
+        Label lblDeleteOlderThan = new Label();
+        lblDeleteOlderThan.Text = "Delete logs older than:";
+        lblDeleteOlderThan.AutoSize = true;
+        lblDeleteOlderThan.Margin = new Padding(0, 3, 5, 0);
+
+        _nudDays = new NumericUpDown();
+        _nudDays.Width = 45;
+        _nudDays.Minimum = 0;
+        _nudDays.Maximum = 365;
+        _nudDays.Value = 7;
+
+        Label lblDays = new Label();
+        lblDays.Text = "d";
+        lblDays.AutoSize = true;
+        lblDays.Margin = new Padding(2, 3, 8, 0);
+
+        _nudHours = new NumericUpDown();
+        _nudHours.Width = 45;
+        _nudHours.Minimum = 0;
+        _nudHours.Maximum = 23;
+        _nudHours.Value = 0;
+
+        Label lblHours = new Label();
+        lblHours.Text = "h";
+        lblHours.AutoSize = true;
+        lblHours.Margin = new Padding(2, 3, 0, 0);
+
+        _pnlPeriod.Controls.AddRange([lblDeleteOlderThan, _nudDays, lblDays, _nudHours, lblHours]);
+
+        _btnCleanLogs = new Button();
+        _btnCleanLogs.Name = "btnCleanLogs";
+        _btnCleanLogs.Text = "Clean Logs";
+        _btnCleanLogs.Location = new Point(10, 155);
+        _btnCleanLogs.Size = new Size(100, 30);
+        _btnCleanLogs.Click += HandleDeleteAllLogs;
+
+        _btnResetSettings = new Button();
+        _btnResetSettings.Name = "btnResetSettings";
+        _btnResetSettings.Text = "Reset Settings";
+        _btnResetSettings.Size = new Size(110, 30);
+        // Pin to right edge of groupbox
+        _btnResetSettings.Location = new Point(_grbLoggingSettings.Width - _btnResetSettings.Width - 10, 155);
+        _btnResetSettings.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+
+        // --- Add all to GroupBox ---
+        _grbLoggingSettings.Controls.AddRange([
+            _cbxEnableLogging,
+            _cbxDeleteOldLogs,
+            _pnlPeriod,
+            _btnCleanLogs, _btnResetSettings
+        ]);
+
+        this.Controls.Add(_grbLoggingSettings);
+    }
+
+    private void ChangeDoLogging(object? sender, EventArgs e) {
+        bool doLoging = !AppSettings.Instance.Logs.DoLogging;
+        AppSettings.Instance.Logs.DoLogging = doLoging;
+        _pnlPeriod.Enabled = doLoging;
+        _cbxDeleteOldLogs.Enabled = doLoging;
+    }
+
+    private void HandleDeleteAllLogs(object? sender, EventArgs e) {
+        var result = MessageBox.Show(
+                "Delete all logs?",
+                "Delete logs",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question
+            );
+        if (result == DialogResult.Yes)
+            DeleteLogs();
+    }
+
+    private void DeleteLogs(TimeSpan olderThan = default) {
+        foreach (var file in Directory.GetFiles(AppConstants.Paths.LogsFolderPath, "*.json")) {
+            try {
+                if (File.GetLastWriteTime(file) < DateTime.Now - olderThan) {
+                    File.Delete(file);
+                }
+            }
+            catch (IOException ex) {
+                Console.WriteLine("ERROR ERROR", ex.Message);
+            }
         }
     }
 }
