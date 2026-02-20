@@ -80,7 +80,7 @@ public partial class AppSettingsForm : Form {
                 Width = 120,
                 ReadOnly = true,
                 TabStop = false,
-                Text = $"{(currentShortcut.Ctrl ? "Ctrl+" : "")}{(currentShortcut.Shift ? "Shift+" : "")}{currentShortcut.Key}",
+                Text = $"{(currentShortcut.Ctrl ? "Ctrl+" : "")}{(currentShortcut.Shift ? "Shift+" : "")}{KeyToDisplayString(currentShortcut.Key)}",
                 Anchor = AnchorStyles.Left,
                 Margin = new Padding(0, 5, 10, 5),
                 Tag = currentShortcut.Operation
@@ -126,7 +126,12 @@ public partial class AppSettingsForm : Form {
         grbShortcuts.Controls.Add(resetPanel);        
     }
 
-
+    public static string KeyToDisplayString(Keys key) {
+        var name = key.ToString();
+        if (name.Length == 2 && name[0] == 'D' && char.IsDigit(name[1]))
+            return name[1].ToString(); // "D1" -> "1"
+        return name;
+    }
 
     private void HandleShortcutCapture(KeyEventArgs args, TextBox keyTextBox, ref bool isCapturing) {
         // Ignore modifier keys by themselves
@@ -136,13 +141,15 @@ public partial class AppSettingsForm : Form {
         }
 
         Keys newKeys = args.KeyCode;
+
+        // Create the new shortcut combination
+        var newKey = KeyToDisplayString(args.KeyCode);
+        bool newCtrl = args.Control;
+        bool newShift = args.Shift;
+
         if (args.Control) newKeys |= Keys.Control;
         if (args.Shift) newKeys |= Keys.Shift;
 
-        // Create the new shortcut combination
-        char newKey = (char)args.KeyCode;
-        bool newCtrl = args.Control;
-        bool newShift = args.Shift;
 
         // Check for conflicts with other shortcuts
         var conflictingShortcut = AppSettings.Instance.Shortcuts.TryGetOperation(newKeys, out var conflictOperation);

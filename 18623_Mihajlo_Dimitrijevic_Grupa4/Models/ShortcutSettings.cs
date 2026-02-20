@@ -46,10 +46,10 @@ public class ShortcutSettings {
 
         // Remove modifiers to get the actual key
         var actualKey = keys & ~Keys.Control & ~Keys.Shift;
-        var keyChar = actualKey.ToString()[0];
 
-        return new ApplicationShortcut(keyChar, ctrl, shift, kvp.Value);
+        return new ApplicationShortcut(actualKey, ctrl, shift, kvp.Value);
     }
+
 
     public Keys ComposeKeys(ApplicationShortcut shortcut) {
         Keys keys = (Keys)shortcut.Key;
