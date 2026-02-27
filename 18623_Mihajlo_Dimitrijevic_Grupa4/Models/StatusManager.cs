@@ -274,4 +274,12 @@ public class StatusManager {
 
         return result;
     }
+
+
+    public void ClearOldLogs() {
+        if (!Directory.Exists(AppConstants.Paths.LogsFolderPath))
+            return; // don't clean anything, do not even try
+
+
+    }
 }

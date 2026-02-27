@@ -11,6 +11,8 @@ public partial class AppSettingsForm : Form {
     private Button _btnCleanLogs;
     private Button _btnResetSettings;
     private FlowLayoutPanel _pnlPeriod;
+
+
     public AppSettingsForm() {
         InitializeComponent();
 

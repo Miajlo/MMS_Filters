@@ -2,19 +2,48 @@
 using System.Text.Json.Serialization;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
+
+/// <summary>
+/// Singleton containter for stroing application settings such as
+/// <see cref="ShortcutSettings"/> for shortucs customsiation
+/// <see cref="LogSettings"/> for logging settings and cleanup of logs
+/// </summary>
+/// <remarks>
+/// During creation of singleton instance it will attempt to load setting from .json file 
+/// at <see cref="Environment.SpecialFolder.LocalApplicationData"/> folder inside ./settings folder
+/// If it is to fail to load an setting it will load default values
+/// </remarks>
 public sealed class AppSettings {
     private static readonly Lazy<AppSettings> _instance =
         new Lazy<AppSettings>(() => new AppSettings());
-
+    /// <summary>
+    /// Return instance of Singleton <see cref="AppSettings"/> class to be used accross the app
+    /// Uses <see cref="Lazy{T}"/> for thread safe creation of instance
+    /// </summary>
     public static AppSettings Instance => _instance.Value;
+
+    /// <summary>
+    /// Returns current shortcut settings used by the application
+    /// </summary>
     public ShortcutSettings Shortcuts { get; private set; }
+    /// <summary>
+    /// Returns current settins of logging used by application for saving and cleaning up old logs
+    /// </summary>
     public LogSettings Logs { get; private set; }
+
     [JsonConstructor]
     private AppSettings() {
         this.LoadFromJSON();
     }
 
-
+    /// <summary>
+    /// DeSerializes the current app settings from a JSON file at the configured path.
+    /// </summary>
+    /// <remarks>
+    /// If an error occurs during deserialsation, such as invalid values being present, missing values, missing file,
+    /// function will load default settings using 
+    /// </remarks>
+    /// <exception cref="Exception">Displays a message box if serialization or file writing fails.</exception>
     public void LoadFromJSON() {
         try {
             if (File.Exists(AppConstants.Paths.AppSettingsFilePath)) {
@@ -41,7 +70,10 @@ public sealed class AppSettings {
             //Display = new DisplaySettings();
         }
     }
-
+    /// <summary>
+    /// Serializes the current app settings to a JSON file at the configured path.
+    /// </summary>
+    /// <exception cref="Exception">Displays a message box if serialization or file writing fails.</exception>
     public void SaveToJSON() {
         try {
             var data = new AppSettingsData {
