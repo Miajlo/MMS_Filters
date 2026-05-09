@@ -90,8 +90,18 @@ public sealed class AppSettings {
         }
     }
 }
-
+/// <summary>
+/// Small wrapper to keep all settings in one place easily accesible during coding
+/// Not strictly nececary
+/// </summary>
 public class AppSettingsData {
+    /// <summary>
+    /// This attribute is used to access shortcut settings
+    /// </summary>
     public ShortcutSettings Shortcuts { get; set; }
+
+    /// <summary>
+    /// This attribute is used to access logging setings
+    /// </summary>
     public LogSettings Logs { get; set; }
 }

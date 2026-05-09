@@ -4,6 +4,11 @@ using System.Text.Json.Serialization;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 
+/// <summary>
+/// Class that is used to store shortcuts for application settings in from <see cref="Dictionary{Keys, AppOperation}"/>
+/// Where TKey is <see cref="Keys"/> and TValue is <see cref="AppOperation"/>
+/// so we can get what action a certain keybind does, and easily check if multiple keybind registration is done
+/// </summary>
 public class ShortcutSettings {
     [JsonInclude]
     private Dictionary<Keys, AppOperation> _shortcuts;
@@ -16,6 +21,10 @@ public class ShortcutSettings {
         this._shortcuts = shortcuts;
     }
 
+    /// <summary>
+    /// Helper that returns default values for settings, will be called if settings file is not present or in invalid format
+    /// and always in first startup of the application
+    /// </summary>
     public static ShortcutSettings Default => new ShortcutSettings(GetDefaults());
 
     private static Dictionary<Keys, AppOperation> GetDefaults() {
@@ -34,6 +43,10 @@ public class ShortcutSettings {
         };
     }
 
+    /// <summary>
+    /// Returns <see cref=""/>
+    /// </summary>
+    /// <returns>A <see cref="List{ApplicationShortcut}"/> of shortcuts.</returns>
     public List<ApplicationShortcut> ToList() {
 
         return this._shortcuts.Select(ParseShortcut).ToList();
@@ -54,13 +67,12 @@ public class ShortcutSettings {
     public Keys ComposeKeys(ApplicationShortcut shortcut) {
         Keys keys = (Keys)shortcut.Key;
 
-        if (shortcut.Ctrl) {
+        if (shortcut.Ctrl)
             keys |= Keys.Control;
-        }
+        
 
-        if (shortcut.Shift) {
-            keys |= Keys.Shift;
-        }
+        if (shortcut.Shift)
+            keys |= Keys.Shift;        
 
         return keys;
     }
@@ -103,15 +115,35 @@ public class ShortcutSettings {
     //    }
     //}
 
+    /// <summary>
+    /// Resets all values to defaults
+    /// </summary>
     public void ResetToDefaults() {
         _shortcuts = GetDefaults();
         //SaveToJSON();
     }
 
+    /// <summary>
+    /// Returns true if operation mapped to certain keybind is found and false otherwise
+    /// while the output value of operation will be midified in operation param
+    /// </summary>
+    /// <param name="keyData">This parameter represents value of keybind we want to use to find action mapped to it</param>
+    /// <param name="operation">This parameter is the output value of action mapped to <see cref="Keys"/> or null if no action is found </param>
+    /// <returns>Returns Returns <see langword="true"/> if action mapped to a keybind is found,
+    /// or <see langword="false"/> if no action coresponding to input keybind parameter is found</returns>
     public bool TryGetOperation(Keys keyData, out AppOperation operation) {                  
         return _shortcuts!.TryGetValue(keyData, out operation);
     }
 
+    /// <summary>
+    /// Finds what keybind is used for a action, application operation and sets it's value as the
+    /// <see langword="out"/> parameter, second parameter
+    /// </summary>
+    /// <param name="operation">This parameter will be used to search operations to find keybind that coresponds to it</param>
+    /// <param name="key">This parameter represents output value it will be set to keybind value mapped to it or <see langword="null"/> 
+    /// if that operation is not mapped to a keybind</param>
+    /// <returns>Returns Returns <see langword="true"/> if action mapped to a keybind is found,
+    /// or <see langword="false"/> if no action coresponding to input keybind parameter is found</returns>
     public bool TryFindShortcutKeys(AppOperation operation, out Keys? key) {
         Keys kVal = _shortcuts.Where(kvp => kvp.Value == operation)
                          .Select(kvp => kvp.Key)
@@ -142,6 +174,14 @@ public class ShortcutSettings {
         return true;
     }
 
+    /// <summary>
+    /// Tries to assign operation to a keybind given as parameters and returns <see langword="bool"/>
+    /// as a way to notify user if it succeded
+    /// </summary>
+    /// <param name="oldShortcut">This parameter represents keybind and operation pair that will be updated</param>
+    /// <param name="newShortcut">This parameter represents new keybind a action will be mapped to</param>
+    /// <returns>Returns Returns <see langword="true"/> if action mapped to a keybind is updated or added,
+    /// or <see langword="false"/> it fails if the original  keybind is not found for a action</returns>
     public bool TrySetShortcut(ApplicationShortcut oldShortcut, Keys newShortcut) {
         var key = ComposeKeys(oldShortcut);
 
