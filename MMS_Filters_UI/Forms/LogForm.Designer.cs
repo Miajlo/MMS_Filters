@@ -28,7 +28,7 @@
             // 
             // btnCloseLogForm
             // 
-            btnCloseLogForm.Image = Properties.Resources.closeLogForm;
+            btnCloseLogForm.Image = MMS_Filters_UI.Properties.Resources.closeLogForm;
             btnCloseLogForm.Location = new Point(755, 5);
             btnCloseLogForm.Name = "btnCloseLogForm";
             btnCloseLogForm.Size = new Size(33, 34);

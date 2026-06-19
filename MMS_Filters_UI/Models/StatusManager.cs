@@ -275,7 +275,9 @@ public class StatusManager {
         return result;
     }
 
-
+    /// <summary>
+    /// Currently not implemented, meant to clear log files
+    /// </summary>
     public void ClearOldLogs() {
         if (!Directory.Exists(AppConstants.Paths.LogsFolderPath))
             return; // don't clean anything, do not even try

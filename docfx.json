@@ -10,7 +10,8 @@
           ]
         }
       ],
-      "dest": "api"
+      "dest": "api",
+      "filter": "filterConfig.yml"
     }
   ],
   "build": {
@@ -40,7 +41,8 @@
       "_appName": "MMS_Filters",
       "_appTitle": "MMS_Filters",
       "_enableSearch": true,
-      "pdf": false
+      "pdf": false,
+      "namespacesInUrl": false
     }
   }
 }

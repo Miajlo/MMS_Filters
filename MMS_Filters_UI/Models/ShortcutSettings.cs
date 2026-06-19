@@ -13,10 +13,18 @@ public class ShortcutSettings {
     [JsonInclude]
     private Dictionary<Keys, AppOperation> _shortcuts;
 
-
+    /// <summary>
+    /// Empty constructor to initialise the inner structre of shortcut settings
+    /// </summary>
     public ShortcutSettings() {
         this._shortcuts = [];
     }
+
+    /// <summary>
+    /// Constructor that takes in an existing insance of <see cref="Dictionary{TKey, TValue}"/> to use as 
+    /// the inner structure that keeps shortcut mapings
+    /// </summary>
+    /// <param name="shortcuts">Dictionary that will be assigned to inner dictionary</param>
     public ShortcutSettings(Dictionary<Keys, AppOperation> shortcuts) {
         this._shortcuts = shortcuts;
     }
@@ -44,7 +52,7 @@ public class ShortcutSettings {
     }
 
     /// <summary>
-    /// Returns <see cref=""/>
+    /// Uses internal structure and coverts it to a list for easier iteration
     /// </summary>
     /// <returns>A <see cref="List{ApplicationShortcut}"/> of shortcuts.</returns>
     public List<ApplicationShortcut> ToList() {
@@ -52,6 +60,12 @@ public class ShortcutSettings {
         return this._shortcuts.Select(ParseShortcut).ToList();
     }
 
+    /// <summary>
+    /// Converts <see cref="Keys"/>, <see cref="AppOperation"/> key value pair to <see cref="ApplicationShortcut"/>
+    /// so it can be easier to work with new struct that has all needed things, such as shift or ctrl nicely formated as atrivuts
+    /// </summary>
+    /// <param name="kvp"></param>
+    /// <returns></returns>
     public ApplicationShortcut ParseShortcut(KeyValuePair<Keys, AppOperation> kvp) {        
         var keys = kvp.Key;
         var ctrl = (keys & Keys.Control) == Keys.Control;
@@ -63,8 +77,12 @@ public class ShortcutSettings {
         return new ApplicationShortcut(actualKey, ctrl, shift, kvp.Value);
     }
 
-
-    public Keys ComposeKeys(ApplicationShortcut shortcut) {
+    /// <summary>
+    /// Converts <see cref="ApplicationShortcut"/> to <see cref="Keys"/>
+    /// </summary>
+    /// <param name="shortcut"> This parameter is the input to be coverted to <see cref="Keys"/></param>
+    /// <returns>Formated enum value of <see cref="Keys"/> wiht encoded ctrl and shift</returns>
+    public Keys ToKeys(ApplicationShortcut shortcut) {
         Keys keys = (Keys)shortcut.Key;
 
         if (shortcut.Ctrl)
@@ -159,6 +177,15 @@ public class ShortcutSettings {
         return true;
     }
 
+    /// <summary>
+    /// Tries to find app operation in the inner structure of this class and works like
+    /// <see cref="Dictionary{TKey, TValue}.TryGetValue(TKey, out TValue)"/>
+    /// </summary>
+    /// <param name="operation">Operation to be found</param>
+    /// <param name="key">Output parameter taht will be set to value of <see cref="ApplicationShortcut"/>
+    /// inside the inner structure or null if it is not found</param>
+    /// <returns> <see langword="true"/> if oepration is found in inner dictonary, or
+    /// <see langword="false"/> if value was not found in inner dictionary</returns>
     public bool TryFindApplicationShortcut(AppOperation operation, out ApplicationShortcut? key) {
         ApplicationShortcut? kVal = _shortcuts.Where(kvp => kvp.Value == operation)
                                               .Select(ParseShortcut)
@@ -183,7 +210,7 @@ public class ShortcutSettings {
     /// <returns>Returns Returns <see langword="true"/> if action mapped to a keybind is updated or added,
     /// or <see langword="false"/> it fails if the original  keybind is not found for a action</returns>
     public bool TrySetShortcut(ApplicationShortcut oldShortcut, Keys newShortcut) {
-        var key = ComposeKeys(oldShortcut);
+        var key = ToKeys(oldShortcut);
 
         if (!_shortcuts.TryGetValue(key, out var operation))
             return false;

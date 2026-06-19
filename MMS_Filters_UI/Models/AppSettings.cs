@@ -1,5 +1,7 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Xml.Linq;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 
@@ -32,7 +34,7 @@ public sealed class AppSettings {
     public LogSettings Logs { get; private set; }
 
     [JsonConstructor]
-    private AppSettings() {
+    private AppSettings() {        
         this.LoadFromJSON();
     }
 
@@ -43,7 +45,8 @@ public sealed class AppSettings {
     /// If an error occurs during deserialsation, such as invalid values being present, missing values, missing file,
     /// function will load default settings using 
     /// </remarks>
-    /// <exception cref="Exception">Displays a message box if serialization or file writing fails.</exception>
+    
+    [MemberNotNull(nameof(Shortcuts), nameof(Logs))]
     public void LoadFromJSON() {
         try {
             if (File.Exists(AppConstants.Paths.AppSettingsFilePath)) {
@@ -98,10 +101,10 @@ public class AppSettingsData {
     /// <summary>
     /// This attribute is used to access shortcut settings
     /// </summary>
-    public ShortcutSettings Shortcuts { get; set; }
+    public required ShortcutSettings Shortcuts { get; set; }
 
     /// <summary>
     /// This attribute is used to access logging setings
     /// </summary>
-    public LogSettings Logs { get; set; }
+    public required LogSettings Logs { get; set; }
 }

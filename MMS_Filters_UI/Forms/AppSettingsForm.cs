@@ -1,5 +1,7 @@
 ﻿using _18623_Mihajlo_Dimitrijevic_Grupa4.Models;
 using ImageServiceLibrary.Models;
+using System.Diagnostics.CodeAnalysis;
+using System.Xml.Linq;
 
 namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Forms; 
 public partial class AppSettingsForm : Form {
@@ -12,7 +14,10 @@ public partial class AppSettingsForm : Form {
     private Button _btnResetSettings;
     private FlowLayoutPanel _pnlPeriod;
 
-
+    /// <summary>
+    /// Initialises the app settings form and sets value to once from <see cref="AppSettings" /> to all 
+    /// controls
+    /// </summary>
     public AppSettingsForm() {
         InitializeComponent();
 
@@ -28,6 +33,7 @@ public partial class AppSettingsForm : Form {
         AddControlButtons();
     }
 
+    [MemberNotNull(nameof(_grbLoggingSettings), nameof(_btnResetSettings))]
     private void AddShortcutSettings() {
         grbShortcuts.Controls.Clear();
         grbShortcuts.AutoSize = true;
@@ -128,7 +134,7 @@ public partial class AppSettingsForm : Form {
         grbShortcuts.Controls.Add(resetPanel);        
     }
 
-    public static string KeyToDisplayString(Keys key) {
+    private static string KeyToDisplayString(Keys key) {
         var name = key.ToString();
         if (name.Length == 2 && name[0] == 'D' && char.IsDigit(name[1]))
             return name[1].ToString(); // "D1" -> "1"
@@ -228,6 +234,10 @@ public partial class AppSettingsForm : Form {
         this.Controls.Add(buttonPanel);
     }
 
+    /// <summary>
+    /// Handles Application Settings form closing
+    /// </summary>
+    /// <param name="e">Event that is send when form is closing</param>
     protected override void OnFormClosing(FormClosingEventArgs e) {
         base.OnFormClosing(e);
 
@@ -255,7 +265,8 @@ public partial class AppSettingsForm : Form {
         }
     }
 
-
+    [MemberNotNull(nameof(_grbLoggingSettings), nameof(_nudDays), nameof(_nudHours), nameof(_cbxEnableLogging),
+                   nameof(_cbxDeleteOldLogs), nameof(_btnCleanLogs), nameof(_pnlPeriod), nameof(_grbLoggingSettings))]
     private void SetupLoggingSettingsGroupBox() {
         bool logingEnabled = AppSettings.Instance.Logs.DoLogging;
         _grbLoggingSettings = new GroupBox();

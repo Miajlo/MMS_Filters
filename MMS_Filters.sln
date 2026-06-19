@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.9.34728.123
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "18623_Mihajlo_Dimitrijevic_Grupa4", "18623_Mihajlo_Dimitrijevic_Grupa4\18623_Mihajlo_Dimitrijevic_Grupa4.csproj", "{C7B88109-E58F-481A-821E-950FE62D92BA}"
-EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ImageServiceLibrary", "ImageServiceLibrary\ImageServiceLibrary.csproj", "{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "MMS_Filters_UI", "MMS_Filters_UI\MMS_Filters_UI.csproj", "{A1576E92-B8F2-4C06-B63C-5A21916BFF23}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -13,14 +13,14 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{C7B88109-E58F-481A-821E-950FE62D92BA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{C7B88109-E58F-481A-821E-950FE62D92BA}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{C7B88109-E58F-481A-821E-950FE62D92BA}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{C7B88109-E58F-481A-821E-950FE62D92BA}.Release|Any CPU.Build.0 = Release|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{563575B3-3B8F-4C2C-BC87-EFEE2372F28E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1576E92-B8F2-4C06-B63C-5A21916BFF23}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1576E92-B8F2-4C06-B63C-5A21916BFF23}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1576E92-B8F2-4C06-B63C-5A21916BFF23}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1576E92-B8F2-4C06-B63C-5A21916BFF23}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

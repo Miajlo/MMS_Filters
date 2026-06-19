@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Properties {
+namespace MMS_Filters_UI.Properties {
     using System;
     
     
@@ -39,7 +39,7 @@ namespace _18623_Mihajlo_Dimitrijevic_Grupa4.Properties {
         internal static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("_18623_Mihajlo_Dimitrijevic_Grupa4.Properties.Resources", typeof(Resources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("MMS_Filters_UI.Properties.Resources", typeof(Resources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;

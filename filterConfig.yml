@@ -1,0 +1,7 @@
+apiRules:
+- exclude:
+    hasAttribute:
+      uid: System.Runtime.CompilerServices.CompilerGeneratedAttribute
+- exclude:
+    uidRegex: ^System\.Object
+    kind: Member
