@@ -140,7 +140,7 @@ public class StateManager : IDisposable {
     /// <exception cref="ArgumentException">Thrown if <see cref="ImagePath"/> is null or empty.</exception>
     /// <exception cref="InvalidOperationException">Thrown if there is no loaded image or the format is invalid.</exception>
     public void SaveCurrentImage() {
-        if (string.IsNullOrEmpty(ImagePath))
+        if (string.IsNullOrWhiteSpace(ImagePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(ImagePath));
 
         if (CurrentImage == null)
@@ -169,7 +169,7 @@ public class StateManager : IDisposable {
     /// <exception cref="ArgumentException">Thrown if <paramref name="filePath"/> is null or empty.</exception>
     /// <exception cref="InvalidOperationException">Thrown if there is no loaded image or the format is invalid.</exception>
     public void SaveAsCurrentImage(string filePath) {
-        if (string.IsNullOrEmpty(filePath))
+        if (string.IsNullOrWhiteSpace(filePath))
             throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
 
         if (CurrentImage == null)
@@ -286,7 +286,8 @@ public class StateManager : IDisposable {
     /// Undoes the last executed operation, restoring the previous image and filter settings.
     /// </summary>
     public void Undo() {
-        if (!CanUndo) return;
+        if (!CanUndo)
+            return;
 
         var command = _undoStack.Pop();
         Bitmap undoImage = command.Undo();
@@ -305,7 +306,8 @@ public class StateManager : IDisposable {
     /// Redoes the last undone operation, applying it again to the current image.
     /// </summary>
     public void Redo() {
-        if (!CanRedo) return;
+        if (!CanRedo)
+            return;
 
         var command = _redoStack.Pop();
         Bitmap redoImage = command.Execute(CurrentImage);

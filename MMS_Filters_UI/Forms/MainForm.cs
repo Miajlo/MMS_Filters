@@ -55,14 +55,19 @@ public partial class MainForm : Form {
     #region UI_HANDLES
     private void btnSharpen_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.SHARPEN_FILTER);
 
-    private void btnPixelate_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.PIXELATE_FILTER);
+    private void btnPixelate_Click(object sender, EventArgs e) 
+        => ExecuteFilter(AppOperation.PIXELATE_FILTER);
 
-    private void btnKuwahara_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.KUWAHARA_FILTER);
+    private void btnKuwahara_Click(object sender, EventArgs e) 
+        => ExecuteFilter(AppOperation.KUWAHARA_FILTER);
 
-    private void btnContrast_Click(object sender, EventArgs e) => ExecuteFilter(AppOperation.CONTRAST_FILTER);
-    private void btnUndo_Click(object sender, EventArgs e) => UndoOperation();
+    private void btnContrast_Click(object sender, EventArgs e) 
+        => ExecuteFilter(AppOperation.CONTRAST_FILTER);
+    private void btnUndo_Click(object sender, EventArgs e) 
+        => UndoOperation();
     //108MB
-    private void btnRedo_Click(object sender, EventArgs e) => RedoOperation();
+    private void btnRedo_Click(object sender, EventArgs e) 
+        => RedoOperation();
 
     private void pbxWorkArea_Click(object sender, MouseEventArgs e) {
         if (e.Button == MouseButtons.Left && ModifierKeys == Keys.Control)
@@ -100,6 +105,7 @@ public partial class MainForm : Form {
             return; // Stop further processing
         }
         _stateManager.SetNewFilterOptions(settings);
+
         _statusManager.Enqueue(new OperationLog(
             AppOperation.UPDATE_FILTER_SETTINGS,
             Result.SUCCESS,
@@ -235,7 +241,8 @@ public partial class MainForm : Form {
             if (dialogResult == DialogResult.Yes) {
                 SaveCurrentImageAs();
                 return OperationResult.Success($"{operation} Changes saved to: {currentFilePath}");
-            } else {
+            } 
+            else {
                 return OperationResult.Warning($"{operation} Unsaved changes discarded - File: {currentFilePath}");
             }
         });
@@ -260,7 +267,10 @@ public partial class MainForm : Form {
 
         try {
             result = work() ?? OperationResult.Success();
-            if (result.Result == Result.SUCCESS && updateImage && _stateManager.ImageLoaded) {
+            if (result.Result == Result.SUCCESS &&
+                updateImage &&
+                _stateManager.ImageLoaded) {
+
                 var oldImage = pbxWorkArea.Image;
                 pbxWorkArea.Image = NativeCopy.FastCloneManaged(_stateManager.CurrentImage);
                 oldImage?.Dispose();
