@@ -45,13 +45,19 @@ public static class AppConstants {
 
         static Paths() {
             AppDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            AppName
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder.LocalApplicationData),
+                AppName
             );
 
-            LogsFolderPath = Path.Combine(AppDataFolder, LogsFolderName);
-            SettingsFolderPath = Path.Combine(AppDataFolder, SettingsFolderName);
-            AppSettingsFilePath = Path.Combine(SettingsFolderPath, AppSettingsFileName);
+            LogsFolderPath = Path.Combine(AppDataFolder,
+                                          LogsFolderName);
+
+            SettingsFolderPath = Path.Combine(AppDataFolder,
+                                              SettingsFolderName);
+
+            AppSettingsFilePath = Path.Combine(SettingsFolderPath,
+                                               AppSettingsFileName);
         }
 
         /// <summary>

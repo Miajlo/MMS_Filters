@@ -165,7 +165,7 @@ public partial class MainForm : Form {
         ofd.Filter = GetFileDialogFilter();
 
         if (ofd.ShowDialog() == DialogResult.OK) {
-            ExecuteOperation(AppOperation.SAVE_FILE_AS, () => {
+            ExecuteOperation(AppOperation.LOAD_FILE, () => {
                 if (_stateManager.ImageLoaded)
                     _stateManager.Dispose();
                 _stateManager.LoadImage(ofd.FileName);

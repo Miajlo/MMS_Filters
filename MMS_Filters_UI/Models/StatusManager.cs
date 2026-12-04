@@ -233,6 +233,8 @@ public class StatusManager {
         // Dictionary to accumulate stats per operation type
         var stats = new Dictionary<AppOperation, (long Min, long Max, long Sum, int Count, int Success, int Warning, int Error)>();
 
+        //why tuple!? ehhh whatever
+
         foreach (var log in logs) {
             if (!stats.TryGetValue(log.Operation, out var entry)) {
                 // First occurrence
